@@ -1,0 +1,294 @@
+{
+ "OpenHands/OpenHands": {
+  "ai": {
+   "commits": 1499,
+   "reworked": 445,
+   "reverted": 0,
+   "median_added": 98
+  },
+  "other": {
+   "commits": 1029,
+   "reworked": 250,
+   "reverted": 0,
+   "median_added": 70
+  }
+ },
+ "Shubhamsaboo/awesome-llm-apps": {
+  "ai": {
+   "commits": 28,
+   "reworked": 8,
+   "reverted": 0,
+   "median_added": 129.5
+  },
+  "other": {
+   "commits": 171,
+   "reworked": 17,
+   "reverted": 0,
+   "median_added": 37
+  }
+ },
+ "Significant-Gravitas/AutoGPT": {
+  "ai": {
+   "commits": 1585,
+   "reworked": 192,
+   "reverted": 1,
+   "median_added": 245
+  },
+  "other": {
+   "commits": 963,
+   "reworked": 240,
+   "reverted": 3,
+   "median_added": 115
+  }
+ },
+ "aaif-goose/goose": {
+  "ai": {
+   "commits": 211,
+   "reworked": 63,
+   "reverted": 0,
+   "median_added": 97
+  },
+  "other": {
+   "commits": 1833,
+   "reworked": 465,
+   "reverted": 3,
+   "median_added": 61
+  }
+ },
+ "ant-design/ant-design": {
+  "ai": {
+   "commits": 147,
+   "reworked": 11,
+   "reverted": 1,
+   "median_added": 42
+  },
+  "other": {
+   "commits": 943,
+   "reworked": 66,
+   "reverted": 8,
+   "median_added": 16
+  }
+ },
+ "browser-use/browser-use": {
+  "ai": {
+   "commits": 557,
+   "reworked": 147,
+   "reverted": 0,
+   "median_added": 28
+  },
+  "other": {
+   "commits": 968,
+   "reworked": 474,
+   "reverted": 4,
+   "median_added": 25.0
+  }
+ },
+ "denoland/deno": {
+  "ai": {
+   "commits": 409,
+   "reworked": 44,
+   "reverted": 3,
+   "median_added": 63
+  },
+  "other": {
+   "commits": 2076,
+   "reworked": 194,
+   "reverted": 3,
+   "median_added": 57.0
+  }
+ },
+ "firecrawl/firecrawl": {
+  "ai": {
+   "commits": 397,
+   "reworked": 112,
+   "reverted": 2,
+   "median_added": 74
+  },
+  "other": {
+   "commits": 1098,
+   "reworked": 347,
+   "reverted": 3,
+   "median_added": 36.5
+  }
+ },
+ "go-gitea/gitea": {
+  "ai": {
+   "commits": 283,
+   "reworked": 31,
+   "reverted": 0,
+   "median_added": 61
+  },
+  "other": {
+   "commits": 1267,
+   "reworked": 157,
+   "reverted": 0,
+   "median_added": 38
+  }
+ },
+ "gohugoio/hugo": {
+  "ai": {
+   "commits": 120,
+   "reworked": 5,
+   "reverted": 0,
+   "median_added": 46.0
+  },
+  "other": {
+   "commits": 349,
+   "reworked": 83,
+   "reverted": 4,
+   "median_added": 19
+  }
+ },
+ "home-assistant/core": {
+  "error": "Command '['git', 'clone', '-q', '--single-branch', '--no-tags', '--shallow-since=2025-12-01', 'https://github.com/home-a"
+ },
+ "huggingface/transformers": {
+  "error": "Command '['git', 'clone', '-q', '--single-branch', '--no-tags', '--shallow-since=2025-12-01', 'https://github.com/huggin"
+ },
+ "jesseduffield/lazygit": {
+  "error": "Command '['git', 'clone', '-q', '--single-branch', '--no-tags', '--shallow-since=2025-12-01', 'https://github.com/jessed"
+ },
+ "jgraph/drawio-desktop": {
+  "error": "Command '['git', 'clone', '-q', '--single-branch', '--no-tags', '--shallow-since=2025-12-01', 'https://github.com/jgraph"
+ },
+ "juspay/hyperswitch": {
+  "ai": {
+   "commits": 253,
+   "reworked": 19,
+   "reverted": 0,
+   "median_added": 94
+  },
+  "other": {
+   "commits": 1380,
+   "reworked": 142,
+   "reverted": 0,
+   "median_added": 64.0
+  }
+ },
+ "lobehub/lobehub": {
+  "ai": {
+   "commits": 2781,
+   "reworked": 632,
+   "reverted": 3,
+   "median_added": 177
+  },
+  "other": {
+   "commits": 4290,
+   "reworked": 958,
+   "reverted": 15,
+   "median_added": 114.0
+  }
+ },
+ "mermaid-js/mermaid": {
+  "ai": {
+   "commits": 308,
+   "reworked": 133,
+   "reverted": 1,
+   "median_added": 58.0
+  },
+  "other": {
+   "commits": 2593,
+   "reworked": 875,
+   "reverted": 7,
+   "median_added": 64
+  }
+ },
+ "modelcontextprotocol/servers": {
+  "ai": {
+   "commits": 480,
+   "reworked": 78,
+   "reverted": 0,
+   "median_added": 52.5
+  },
+  "other": {
+   "commits": 54,
+   "reworked": 18,
+   "reverted": 0,
+   "median_added": 33.0
+  }
+ },
+ "mui/material-ui": {
+  "ai": {
+   "commits": 66,
+   "reworked": 17,
+   "reverted": 0,
+   "median_added": 76.5
+  },
+  "other": {
+   "commits": 447,
+   "reworked": 52,
+   "reverted": 0,
+   "median_added": 34
+  }
+ },
+ "n8n-io/n8n": {
+  "ai": {
+   "commits": 3502,
+   "reworked": 504,
+   "reverted": 0,
+   "median_added": 147.0
+  },
+  "other": {
+   "commits": 5315,
+   "reworked": 841,
+   "reverted": 0,
+   "median_added": 115
+  }
+ },
+ "public-apis/public-apis": {
+  "ai": {
+   "commits": 0,
+   "reworked": 0,
+   "reverted": 0,
+   "median_added": null
+  },
+  "other": {
+   "commits": 2,
+   "reworked": 0,
+   "reverted": 0,
+   "median_added": 1269.5
+  }
+ },
+ "rustdesk/rustdesk": {
+  "ai": {
+   "commits": 105,
+   "reworked": 9,
+   "reverted": 2,
+   "median_added": 57
+  },
+  "other": {
+   "commits": 546,
+   "reworked": 87,
+   "reverted": 8,
+   "median_added": 13.0
+  }
+ },
+ "vinta/awesome-python": {
+  "ai": {
+   "commits": 357,
+   "reworked": 147,
+   "reverted": 5,
+   "median_added": 7
+  },
+  "other": {
+   "commits": 41,
+   "reworked": 17,
+   "reverted": 0,
+   "median_added": 15
+  }
+ },
+ "vllm-project/vllm": {
+  "ai": {
+   "commits": 3050,
+   "reworked": 420,
+   "reverted": 0,
+   "median_added": 71.0
+  },
+  "other": {
+   "commits": 8157,
+   "reworked": 1330,
+   "reverted": 0,
+   "median_added": 35
+  }
+ }
+}
