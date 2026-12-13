@@ -135,8 +135,10 @@ def attribute(
     for session, group in by_session.items():
         group.sort(key=lambda r: r.ts)
         i = 0
+        said = _said(calls_by_session.get(session, []), commits_by_repo)
         for repo, commit in _anchors(calls_by_session.get(session, []), commits_by_repo):
             task = task_for(repo, commit, "exact")
+            task.said = said.get((repo, commit.sha), task.said)
             j = i
             while j < len(group) and group[j].ts <= commit.ts + PAD:
                 j += 1
@@ -271,6 +273,20 @@ def _fuzzy(
         ),
         key=lambda c: c.ts,
     )
+
+
+def _said(calls: list[tuple[str, CommitCall]], commits_by_repo: dict[str, dict[str, Commit]]) -> dict[tuple[str, str], str]:
+    """(repo, sha) -> what the agent said after the commit call that made it. When one call made
+    several commits, or several calls match one commit, a statement about an open problem wins."""
+    rank = {"not_done": 3, "done": 2, "none": 1, "": 0}
+    out: dict[tuple[str, str], str] = {}
+    for repo, call in calls:
+        start = call.start - PAD
+        end = (call.end if call.end is not None else call.start) + PAD
+        for commit in commits_by_repo.get(repo, {}).values():
+            if start <= commit.ts <= end and rank.get(call.said, 0) > rank.get(out.get((repo, commit.sha), ""), 0):
+                out[(repo, commit.sha)] = call.said
+    return out
 
 
 def _anchors(calls: list[tuple[str, CommitCall]], commits_by_repo: dict[str, dict[str, Commit]]) -> list[tuple[str, Commit]]:

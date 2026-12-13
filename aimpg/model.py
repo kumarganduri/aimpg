@@ -50,6 +50,9 @@ class CommitCall:
     cwd: str
     start: float
     end: float | None  # None when the tool result never arrived
+    # What the agent's closing message said about the work, read by its wording (logs.said_of):
+    # "done" | "not_done" | "none" (no clear statement) | "" (not read: Codex, Cursor)
+    said: str = ""
 
 
 @dataclass
@@ -73,6 +76,7 @@ class Task:
     lead_up: list[Request] = field(default_factory=list)
     lead_up_weights: list[float] = field(default_factory=list)
     author: str = ""  # commit author email (team export)
+    said: str = ""  # the agent's closing statement for this commit (CommitCall.said); exact matches only
 
     def add(self, request: Request, weight: float = 1.0, *, lead_up: bool = False) -> None:
         if lead_up:

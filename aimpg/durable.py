@@ -58,6 +58,26 @@ class Judged:
         return min((r["ts"] for r in self.too_new), default=None)
 
 
+def said_done(judged: Judged) -> dict:
+    """How often "done" was true: the agent's closing statement after each commit (ledger "said",
+    read by logs.said_of) against what became of the commit 30 days on.
+
+    Per statement ("done", "not_done", "none"): how many judged commits, and how many of those did
+    not last, by reason. `unread` are judged commits whose closing message aimpg never read (made
+    before it recorded this, or not by a Claude Code commit call); `waiting` are commits with a
+    statement that are still too new to judge."""
+    fate = [("reverted", judged.reverted), ("reworked", judged.reworked), ("never shipped", judged.not_kept)]
+    out: dict = {"unread": sum(1 for r in judged.judged if not r.get("said")),
+                 "waiting": sum(1 for r in judged.too_new if r.get("said")),
+                 "waiting_done": sum(1 for r in judged.too_new if r.get("said") == "done"),
+                 "first_waiting": min((r["ts"] for r in judged.too_new if r.get("said")), default=None)}
+    for said in ("done", "not_done", "none"):
+        lasted = sum(1 for r in judged.durable if r.get("said") == said)
+        lost = {name: sum(1 for r in recs if r.get("said") == said) for name, recs in fate}
+        out[said] = {"commits": lasted + sum(lost.values()), "did_not_last": sum(lost.values()), **lost}
+    return out
+
+
 def reverted_shas(repo: str, since: float) -> set[str]:
     proc = subprocess.run(
         ["git", "-C", repo, "log", "--all", f"--since={int(since)}", "--grep=This reverts commit", "--format=%B%x1e"],

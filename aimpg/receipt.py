@@ -126,6 +126,45 @@ def working_changes(judged) -> list[str]:
     return lines
 
 
+def said_finished(judged) -> list[str]:
+    """How often the agent's "finished" was true, for the commits old enough to judge."""
+    from aimpg.durable import MATURE_AFTER, day, said_done
+
+    s = said_done(judged)
+    read = sum(s[k]["commits"] for k in ("done", "not_done", "none"))
+    if not read and not s["waiting"]:
+        return []  # no closing message read yet (first run, or no commits made by the agent itself)
+    lines = ['WHEN THE AGENT SAID IT WAS FINISHED (its closing message after each commit, read by its wording)']
+    if not read:
+        lines.append(f"  Available on {day(s['first_waiting'] + MATURE_AFTER)}: {s['waiting']} closing message{'s' if s['waiting'] != 1 else ''} read so far, "
+                     f"{s['waiting_done']} saying the work was finished. A commit is judged when it is 30 days old.")
+        return lines
+
+    def lost(d: dict) -> str:
+        parts = [f"{d[k]} {k}" for k in ("reverted", "reworked", "never shipped") if d[k]]
+        return f": {', '.join(parts)}" if parts else ""
+
+    done, flagged, unclear = s["done"], s["not_done"], s["none"]
+    if done["commits"]:
+        lines.append(f"  Said finished: {done['commits']} judged commit{'s' if done['commits'] != 1 else ''}; "
+                     f"{done['did_not_last']} of those didn't last ({done['did_not_last'] / done['commits']:.0%}{lost(done)})")
+    else:
+        lines.append("  Said finished: no judged commits yet")
+    if flagged["commits"]:
+        lines.append(f"  Named an open problem: {flagged['commits']}; {flagged['did_not_last']} of those didn't last{lost(flagged).replace(': ', ' (', 1) + (')' if lost(flagged) else '')}")
+    if unclear["commits"]:
+        lines.append(f"  No clear statement: {unclear['commits']}; {unclear['did_not_last']} of those didn't last{lost(unclear).replace(': ', ' (', 1) + (')' if lost(unclear) else '')}")
+    notes = []
+    if s["waiting"]:
+        notes.append(f"{s['waiting']} newer commit{'s' if s['waiting'] != 1 else ''} will be judged as they turn 30 days old")
+    if s["unread"]:
+        notes.append(f"{s['unread']} judged commit{'s were' if s['unread'] != 1 else ' was'} made before aimpg read closing messages, or not by the agent's own commit")
+    if notes:
+        lines.append(f"  ({'; '.join(notes)})")
+    lines.append("  A rough reading of English wording; only the class is kept, never the text.")
+    return lines
+
+
 def render(parsed: ParseResult, attribution: Attribution, since: float, now: float, judged=None) -> str:
     in_window = [r for r in parsed.requests if r.ts >= since]
     energies = task_energy(attribution.tasks)
@@ -160,6 +199,10 @@ def render(parsed: ParseResult, attribution: Attribution, since: float, now: flo
         if judged is not None:
             add("")
             lines.extend(working_changes(judged))
+            claims = said_finished(judged)
+            if claims:
+                add("")
+                lines.extend(claims)
         add("")
         add("DETAILS")
     skipped = parsed.stats.get("skipped_requests", 0) + parsed.stats.get("corrupt_rows", 0)

@@ -41,6 +41,15 @@ COMMITS = [
 ]
 
 
+CLOSING = {
+    "feat: experimental magic-link login": "Implemented magic-link login. All tests pass and it is ready to use.",  # removed later
+    "feat: CSV export of orders": "The export works. I couldn't run the large-file test here, so that part is untested.",
+    "feat: order search with filters": "Search is in. Sorting within filtered results is not implemented yet.",
+    "chore: bump dependencies": "Committed.",
+    "docs: setup guide": "Committed the guide.",
+}
+
+
 def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -95,6 +104,11 @@ def build(root: Path, now: float | None = None) -> tuple[Path, Path]:
         rows.append(_row(session, cwd, t - 2, requests, model, call, carried))
         rows.append({"type": "user", "sessionId": session, "cwd": cwd, "timestamp": _iso(t + 1),
                      "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": f"tu{i}", "content": "done"}]}})
+        # the agent's closing message: mostly "finished", sometimes naming an open problem, sometimes neither
+        closing = CLOSING.get(subject, "Done. The change is committed and the tests pass.")
+        said = _row(session, cwd, t + 3, requests, model, [{"type": "text", "text": closing}], carried)
+        del said["message"]["usage"]  # part of the commit's own request, so the demo's totals stay as they were
+        rows.append(said)
         _git(repo, "commit", "-q", "-m", subject, when=t)
         carried = 30000 if i % 3 else 0  # some sessions carry on into the next task
         (logs / f"{session}.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
