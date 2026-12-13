@@ -42,7 +42,11 @@ def record(energies, path: Path | None = None) -> int:
         seen = len(t.requests) + len(t.lead_up)  # unweighted: doesn't shrink when a session is split further
         k = key(t.repo, t.sha)
         old = data.get(k)
+        said = t.said or (old or {}).get("said", "")  # read once, kept after the logs are gone
         if old and old.get("seen_requests", old.get("requests", 0)) > seen:
+            if said and not old.get("said"):
+                old["said"] = said
+                changed += 1
             continue  # logs were cleaned up since: keep the fuller record
         data[k] = {
             "repo": t.repo,
@@ -57,6 +61,8 @@ def record(energies, path: Path | None = None) -> int:
             "wh_high": round(e.total.high, 3),
             "first_seen": (old or {}).get("first_seen", now),
         }
+        if said:  # what the agent's closing message said: "done" | "not_done" | "none" (the class only, never the text)
+            data[k]["said"] = said
         changed += old != data[k]
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")

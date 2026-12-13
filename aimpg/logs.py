@@ -37,6 +37,50 @@ SYNTHETIC_MODEL = "<synthetic>"
 _GIT_COMMIT = re.compile(r"\bgit\b[^|;&\n]{0,200}?\bcommit\b")  # bounded: long one-line commands stay fast
 
 
+# What an agent's closing message says about the work, read by its wording. English only, and
+# deliberately narrow, because real closing messages are long and cover more than the commit:
+# "not_done" needs the agent to say outright that the work is unfinished, failing or unverified
+# (not that something else is blocked, or that it needs the user's go-ahead), and a sentence that
+# clause that starts with "if", "when", "once" or "until" is a condition, not a statement. Checked against a few
+# hundred real closing messages; still a rough reading. Only the class is stored, never the text.
+_SAID_NOT_DONE = re.compile(
+    r"\b(?:not (?:yet )?(?:done|finished|complete|completed|fixed|implemented|verified|tested)"
+    r"|only partly|partially (?:done|implemented|fixed|working)|work in progress"
+    r"|still (?:fails|failing|broken|doesn't work|does not work)"
+    r"|(?:tests?|checks?|builds?|suite) (?:is |are )?(?:still )?(?:fails|failing|broken|red)"
+    r"|\d+ (?:tests? )?(?:failing|failures?|failed)\b(?! before)"
+    r"|(?:does|do)(?:n't| not) (?:pass|work|compile|build) yet"
+    r"|(?:could|can)(?:n't| not|not) (?:run|verify|test|reproduce|confirm) (?:it|this|that|the|them|any|my|whether)"
+    r"|(?:was|were)(?:n't| not) able to (?:run|verify|test|finish|complete|reproduce|confirm)"
+    r"|unable to (?:run|verify|test|finish|complete|reproduce|confirm)"
+    r"|untested|unverified|haven't (?:run|tested|verified)|have not (?:run|tested|verified)"
+    r"|didn't (?:run|test|verify) (?:it|this|that|the|them|any)|did not (?:run|test|verify) (?:it|this|that|the|them|any)"
+    r"|remaining (?:work|failure|failures)|not working yet)\b", re.I)
+_SAID_DONE = re.compile(
+    r"\b(?:done|finished|completed?|fixed|implemented|resolved|solved|working now|works now"
+    r"|(?:all |the )?(?:tests?|checks?|suite) (?:now )?(?:pass|passes|passed|passing|are green|is green)"
+    r"|\d+ (?:tests? )?pass(?:ed|ing)?|successfully)\b|✅", re.I)
+# "If CI fails, nothing is tagged" and "I'll report when it's done" state nothing about the work as it is
+_CONDITION = re.compile(r"\b(?:if|when|once|until|unless|whether|in case|as soon as|after)\b[^.!?;\n]*", re.I)
+_CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)  # quoted code and names are not the agent's own statement
+_LEAD = 600  # a closing message leads with its bottom line; later paragraphs are about other things
+
+
+def _statements(text: str) -> str:
+    """The text without quoted code and without its conditional clauses."""
+    return _CONDITION.sub(" ", _CODE.sub(" ", text))
+
+
+def said_of(text: str) -> str:
+    """"done" | "not_done" | "none": what a closing message says about the work it just committed."""
+    if not text or not text.strip():
+        return "none"
+    text = _statements(text.strip())
+    if _SAID_NOT_DONE.search(text):
+        return "not_done"
+    return "done" if _SAID_DONE.search(text[:_LEAD]) else "none"
+
+
 def parse_ts(value: str | None) -> float | None:
     if not value or not isinstance(value, str):
         return None
@@ -188,7 +232,7 @@ def _usage(raw: object) -> Usage | None:
 _TOOL_USE_ID = re.compile(rb'"tool_use_id":\s*"([^"]+)"')
 
 
-def _worth_parsing(line: bytes, pending_commits: dict[str, CommitCall]) -> bool:
+def _worth_parsing(line: bytes, pending_commits: dict[str, CommitCall], closing: dict | None = None) -> bool:
     """Cheap byte check so we only JSON-decode rows that can matter.
 
     Most bytes in a log are tool results (file contents, command output) we
@@ -197,6 +241,8 @@ def _worth_parsing(line: bytes, pending_commits: dict[str, CommitCall]) -> bool:
     when it closes a `git commit` call we're timing.
     """
     if b'"usage"' in line or b'"tool_use"' in line:
+        return True
+    if closing:  # a commit is waiting for the agent's closing message: every row until the user speaks again
         return True
     if b'"tool_result"' in line:
         return any(m.decode(errors="replace") in pending_commits for m in _TOOL_USE_ID.findall(line))
@@ -209,8 +255,11 @@ def parse_logs(files: Iterable[Path]) -> ParseResult:
     best: dict[str, Request] = {}
     pending_commits: dict[str, CommitCall] = {}
     files_touched: dict[str, set[tuple[str, str]]] = {}
+    closing: dict[str, str] = {}  # session -> the commit call whose closing message is still being written
+    closing_text: dict[str, str] = {}  # commit call -> what the agent wrote after it, until the user spoke
 
     for path in files:
+        closing.clear()  # a session's rows are in one file; nothing carries over to the next
         stats["files"] += 1
         try:
             fh = open(path, "rb")
@@ -225,7 +274,7 @@ def parse_logs(files: Iterable[Path]) -> ParseResult:
                 if not line.rstrip().endswith(b"}"):  # cut off mid-write: would slip past the cheap filter below
                     stats["corrupt_rows"] += 1
                     continue
-                if not _worth_parsing(line, pending_commits):
+                if not _worth_parsing(line, pending_commits, closing):
                     continue
                 try:
                     row = json.loads(line)
@@ -237,7 +286,12 @@ def parse_logs(files: Iterable[Path]) -> ParseResult:
                     continue
                 if row.get("version"):
                     versions[str(row["version"])] += 1
-                _handle_row(row, stats, best, pending_commits, files_touched)
+                _handle_row(row, stats, best, pending_commits, files_touched, closing, closing_text)
+
+    for call_id, text in closing_text.items():
+        call = pending_commits.get(call_id)
+        if call is not None:
+            pending_commits[call_id] = CommitCall(call.session_id, call.cwd, call.start, call.end, said_of(text))
 
     result = ParseResult(
         requests=sorted(best.values(), key=lambda r: r.ts),
@@ -256,6 +310,8 @@ def _handle_row(
     best: dict[str, Request],
     pending_commits: dict[str, CommitCall],
     files_touched: dict[str, set[tuple[str, str]]],
+    closing: dict[str, str] | None = None,
+    closing_text: dict[str, str] | None = None,
 ) -> None:
     message = row.get("message")
     if not isinstance(message, dict):
@@ -263,20 +319,35 @@ def _handle_row(
     session = str(row.get("sessionId") or "")
     cwd = str(row.get("cwd") or "")
     ts = parse_ts(row.get("timestamp"))
+    closing = closing if closing is not None else {}
+    closing_text = closing_text if closing_text is not None else {}
+    main = not row.get("isSidechain")  # a sub-agent's words are not the agent's closing message
 
     content = message.get("content")
+    if main and row.get("type") == "user" and not row.get("isMeta") and session in closing:
+        # the user speaks again (not a tool result): the agent's closing message for that commit is over
+        if isinstance(content, str) or (isinstance(content, list) and any(
+                isinstance(b, dict) and b.get("type") == "text" for b in content)):
+            del closing[session]
     if isinstance(content, list):
         for block in content:
             if not isinstance(block, dict):
                 continue
             kind = block.get("type")
-            if kind == "tool_use":
+            if kind == "text" and main and row.get("type") == "assistant" and session in closing:
+                call_id, text = closing[session], str(block.get("text") or "")
+                if text and not closing_text.get(call_id, "").endswith(text):  # a row written twice is read once
+                    closing_text[call_id] = (closing_text.get(call_id, "") + "\n" + text)[-4000:]
+            elif kind == "tool_use":
                 _tool_use(block, session, cwd, ts, pending_commits, files_touched)
+                if main and block.get("name") == "Bash" and str(block.get("id")) in pending_commits:
+                    closing[session] = str(block["id"])  # a commit call: what the agent writes from here on is about it
+                    closing_text.setdefault(str(block["id"]), "")
             elif kind == "tool_result":
                 call = pending_commits.get(str(block.get("tool_use_id")))
                 if call is not None and ts is not None and call.end is None:
                     pending_commits[str(block.get("tool_use_id"))] = CommitCall(
-                        call.session_id, call.cwd, call.start, ts
+                        call.session_id, call.cwd, call.start, ts, call.said
                     )
 
     if row.get("type") != "assistant" or "usage" not in message:
