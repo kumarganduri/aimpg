@@ -1,0 +1,875 @@
+{
+ "repos": {
+  "langgenius/dify": {
+   "stars": 162960,
+   "language": "Python",
+   "created": "2023-04-12",
+   "squash_share": 0.999,
+   "head": "fa34054254ecdc030656487b5f5e67b43feb18e8",
+   "bots_left_out": 302
+  },
+  "electron/electron": {
+   "stars": 124338,
+   "language": "C++",
+   "created": "2013-04-12",
+   "squash_share": 1.0,
+   "head": "d68d43e19e9024127e0ad4d327b2db755a77053f",
+   "bots_left_out": 154
+  },
+  "zed-industries/zed": {
+   "stars": 96719,
+   "language": "Rust",
+   "created": "2021-02-20",
+   "squash_share": 1.0,
+   "head": "42fb30949a644b13e03fd6bf3fa611c8e98c09e0",
+   "bots_left_out": 58
+  },
+  "astral-sh/uv": {
+   "stars": 93252,
+   "language": "Rust",
+   "created": "2023-10-02",
+   "squash_share": 0.999,
+   "head": "4beab086383cda16c11141168a697f9ef11197db",
+   "bots_left_out": 1111
+  },
+  "storybookjs/storybook": {
+   "stars": 91940,
+   "language": "TypeScript",
+   "created": "2016-03-18",
+   "squash_share": 0.002,
+   "head": "bc7d455d2121a96594db31a73c950554725c711e",
+   "bots_left_out": 39
+  },
+  "abi/screenshot-to-code": {
+   "stars": 81776,
+   "language": "Python",
+   "created": "2023-11-14",
+   "squash_share": 0.018,
+   "head": "f2e5bbdd1dd5d93c259548d9bccf54e2a5f06a30",
+   "bots_left_out": 0
+  },
+  "python/cpython": {
+   "stars": 77937,
+   "language": "Python",
+   "created": "2017-02-10",
+   "squash_share": 0.606,
+   "head": "fea2615f3b3b0b73b55a759b767e021a6c4b384f",
+   "bots_left_out": 10
+  },
+  "strapi/strapi": {
+   "stars": 73627,
+   "language": "TypeScript",
+   "created": "2015-09-30",
+   "squash_share": 0.855,
+   "head": "de396317f65d847a50a6e7770184b67595b582c4",
+   "bots_left_out": 165
+  },
+  "crewAIInc/crewAI": {
+   "stars": 61817,
+   "language": "Python",
+   "created": "2023-10-27",
+   "squash_share": 0.739,
+   "head": "a3bed5bab0c9905644b5e0bd63b1ab06cf0bb150",
+   "bots_left_out": 8
+  },
+  "rails/rails": {
+   "stars": 59067,
+   "language": "Ruby",
+   "created": "2008-04-11",
+   "squash_share": 0.026,
+   "head": "86f940161bd36da69ec5bde18943d25485e7a329",
+   "bots_left_out": 0
+  },
+  "appwrite/appwrite": {
+   "stars": 58885,
+   "language": "TypeScript",
+   "created": "2019-04-08",
+   "squash_share": 0.017,
+   "head": "59b8e94fe4af8a7ec09aa62595dfde0d97b15917",
+   "bots_left_out": 0
+  },
+  "CherryHQ/cherry-studio": {
+   "stars": 54388,
+   "language": "TypeScript",
+   "created": "2024-05-24",
+   "squash_share": 0.877,
+   "head": "1fa4611dbb5ad63a71de45b3086f9963d8ec29a0",
+   "bots_left_out": 303
+  },
+  "moeru-ai/airi": {
+   "stars": 52328,
+   "language": "TypeScript",
+   "created": "2024-12-01",
+   "squash_share": 0.556,
+   "head": "844d85f06b869345851c6061bcbd12d9a1b1af03",
+   "bots_left_out": 213
+  },
+  "cypress-io/cypress": {
+   "stars": 51060,
+   "language": "TypeScript",
+   "created": "2015-03-04",
+   "squash_share": 0.945,
+   "head": "6445d78857787cf52d9b17461f062fe0ae065c04",
+   "bots_left_out": 321
+  },
+  "calcom/cal.diy": {
+   "stars": 50791,
+   "language": "TypeScript",
+   "created": "2021-03-22",
+   "squash_share": 0.956,
+   "head": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+   "bots_left_out": 12
+  },
+  "pandas-dev/pandas": {
+   "stars": 50759,
+   "language": "Python",
+   "created": "2010-08-24",
+   "squash_share": 0.999,
+   "head": "b1bd4eda6a5e57199b1d9c1ac8564baa2cc5a944",
+   "bots_left_out": 126
+  },
+  "exo-explore/exo": {
+   "stars": 48799,
+   "language": "Python",
+   "created": "2024-06-24",
+   "squash_share": 0.919,
+   "head": "a60b95698ca81737d367443674dd5563cbc9559b",
+   "bots_left_out": 0
+  },
+  "apache/airflow": {
+   "stars": 47916,
+   "language": "Python",
+   "created": "2015-04-13",
+   "squash_share": 1.0,
+   "head": "04d21afb5a6c32aaca6fed8c3c12c23f07bb0ba1",
+   "bots_left_out": 491
+  },
+  "prisma/orm": {
+   "stars": 47823,
+   "language": "TypeScript",
+   "created": "2019-06-20",
+   "squash_share": 0.165,
+   "head": "b157b8791eaa4e47522a6b47451fbdd5284cfe61",
+   "bots_left_out": 48
+  },
+  "cli/cli": {
+   "stars": 47599,
+   "language": "Go",
+   "created": "2019-10-03",
+   "squash_share": 0.048,
+   "head": "402901daf95f1035868ff9b3ca73ed4e5a9c9e5c",
+   "bots_left_out": 188
+  },
+  "mifi/lossless-cut": {
+   "stars": 47023,
+   "language": "TypeScript",
+   "created": "2016-10-30",
+   "squash_share": 0.008,
+   "head": "717376cfb3ba172e87a687ee8a29b2f3bd5cca4c",
+   "bots_left_out": 78
+  },
+  "milvus-io/milvus": {
+   "stars": 46861,
+   "language": "Go",
+   "created": "2019-09-16",
+   "squash_share": 1.0,
+   "head": "be041cccf9465b559a4a3d31f15dfefaee5bd9d5",
+   "bots_left_out": 2
+  },
+  "streamlit/streamlit": {
+   "stars": 46745,
+   "language": "Python",
+   "created": "2019-08-24",
+   "squash_share": 1.0,
+   "head": "3907004e8379d161d512ecd01837b21b2a5a3749",
+   "bots_left_out": 854
+  },
+  "getsentry/sentry": {
+   "stars": 45987,
+   "language": "Python",
+   "created": "2010-08-30",
+   "squash_share": 0.986,
+   "head": "3c207db633af9ae14ad137251f8b79f9b8d902ec",
+   "bots_left_out": 1337
+  },
+  "ray-project/ray": {
+   "stars": 44516,
+   "language": "Python",
+   "created": "2016-10-25",
+   "squash_share": 0.999,
+   "head": "3ddba247d74521a17b79fb740a31d6a1984a81cc",
+   "bots_left_out": 0
+  },
+  "HeyPuter/puter": {
+   "stars": 44372,
+   "language": "TypeScript",
+   "created": "2024-03-03",
+   "squash_share": 0.662,
+   "head": "f9ade1e888ff891752bf72cdce8048c4dda9b597",
+   "bots_left_out": 99
+  },
+  "gradio-app/gradio": {
+   "stars": 44298,
+   "language": "Python",
+   "created": "2018-12-19",
+   "squash_share": 0.949,
+   "head": "cd7056eac61b508e67ac59e434f41356388e8aa7",
+   "bots_left_out": 0
+  },
+  "gitroomhq/postiz-app": {
+   "stars": 43690,
+   "language": "TypeScript",
+   "created": "2023-07-08",
+   "squash_share": 0.0,
+   "head": "3319799348ea81808d7f9bcc83519ddf5095914c",
+   "bots_left_out": 0
+  },
+  "agno-agi/agno": {
+   "stars": 43485,
+   "language": "Python",
+   "created": "2022-05-04",
+   "squash_share": 0.872,
+   "head": "e699dd45f12f5f54b4570b9571e353c45611db53",
+   "bots_left_out": 0
+  },
+  "deepspeedai/DeepSpeed": {
+   "stars": 43431,
+   "language": "Python",
+   "created": "2020-01-23",
+   "squash_share": 0.997,
+   "head": "7d60fa7a59473d6324e2bdc57415bf527f94a9c2",
+   "bots_left_out": 0
+  },
+  "chatboxai/chatbox": {
+   "stars": 42736,
+   "language": "TypeScript",
+   "created": "2023-03-06",
+   "squash_share": 0.658,
+   "head": "1120dbe63fce3928f7ec0dd59430cd4269f1b2b9",
+   "bots_left_out": 0
+  },
+  "appsmithorg/appsmith": {
+   "stars": 41375,
+   "language": "TypeScript",
+   "created": "2020-06-30",
+   "squash_share": 0.993,
+   "head": "b43b85f799954b352b0a06a55bc78bdd918e767c",
+   "bots_left_out": 46
+  },
+  "HKUDS/LightRAG": {
+   "stars": 41151,
+   "language": "Python",
+   "created": "2024-10-02",
+   "squash_share": 0.006,
+   "head": "b79dd9151c8e38e9def015af41db57fa4fc99d5e",
+   "bots_left_out": 184
+  },
+  "pola-rs/polars": {
+   "stars": 40832,
+   "language": "Rust",
+   "created": "2020-05-13",
+   "squash_share": 1.0,
+   "head": "7622d31a7832cefa3aa5bacff7dec8de405718e8",
+   "bots_left_out": 9
+  },
+  "novuhq/novu": {
+   "stars": 40508,
+   "language": "TypeScript",
+   "created": "2021-08-26",
+   "squash_share": 0.942,
+   "head": "a4db475bffb6ef5386be1406381a38ab21e7ed3e",
+   "bots_left_out": 33
+  },
+  "videojs/video.js": {
+   "stars": 40311,
+   "language": "TypeScript",
+   "created": "2010-05-14",
+   "squash_share": 0.956,
+   "head": "b8842474d0e7cc412c4aeab7a2b618eddda13920",
+   "bots_left_out": 37
+  },
+  "mattermost/mattermost": {
+   "stars": 39848,
+   "language": "TypeScript",
+   "created": "2015-06-15",
+   "squash_share": 1.0,
+   "head": "dc8079d73f0f642fffa1c03934dcc54f9700448a",
+   "bots_left_out": 54
+  },
+  "sgl-project/sglang": {
+   "stars": 39786,
+   "language": "Python",
+   "created": "2024-01-08",
+   "squash_share": 0.999,
+   "head": "868c44b4615d42a6037ac34746fbd6212762101d",
+   "bots_left_out": 0
+  },
+  "stanfordnlp/dspy": {
+   "stars": 39505,
+   "language": "Python",
+   "created": "2023-01-09",
+   "squash_share": 0.986,
+   "head": "94117776db07e17c503d94311f396626e08aec73",
+   "bots_left_out": 74
+  },
+  "RSSNext/Folo": {
+   "stars": 39488,
+   "language": "TypeScript",
+   "created": "2024-04-08",
+   "squash_share": 0.111,
+   "head": "f083efa97fad0e4f3843e610011e36dc3f0c3f91",
+   "bots_left_out": 18
+  },
+  "CopilotKit/CopilotKit": {
+   "stars": 39262,
+   "language": "TypeScript",
+   "created": "2023-06-19",
+   "squash_share": 0.021,
+   "head": "3bddf3c9cc8e14227768e79598415335d41bb8b4",
+   "bots_left_out": 774
+  },
+  "dotnet/aspnetcore": {
+   "stars": 38566,
+   "language": "C#",
+   "created": "2014-03-11",
+   "squash_share": 0.838,
+   "head": "a97abb2b2366e70de1f3d824b0cf15580ee2fe81",
+   "bots_left_out": 352
+  },
+  "langfuse/langfuse": {
+   "stars": 38536,
+   "language": "TypeScript",
+   "created": "2023-05-18",
+   "squash_share": 0.962,
+   "head": "370bd76bf28d92c9b7140832dc3c3f97a812aa39",
+   "bots_left_out": 52
+  },
+  "keycloak/keycloak": {
+   "stars": 38348,
+   "language": "Java",
+   "created": "2013-07-02",
+   "squash_share": 0.421,
+   "head": "8e7f0ca5fe7ff65e724d0ac5ce2cd1a0d2ecefdc",
+   "bots_left_out": 113
+  },
+  "medusajs/medusa": {
+   "stars": 37703,
+   "language": "TypeScript",
+   "created": "2020-01-18",
+   "squash_share": 0.957,
+   "head": "8324aabec6ed9befe10203d327111e259c263533",
+   "bots_left_out": 290
+  },
+  "wailsapp/wails": {
+   "stars": 37349,
+   "language": "Go",
+   "created": "2018-12-15",
+   "squash_share": 0.379,
+   "head": "599036777304bdad671c82be27bb9299f5b9d36a",
+   "bots_left_out": 635
+  },
+  "pnpm/pnpm": {
+   "stars": 37257,
+   "language": "Rust",
+   "created": "2016-01-28",
+   "squash_share": 0.959,
+   "head": "158cc8c759acfd258ba981b40c6862564344e6dd",
+   "bots_left_out": 93
+  },
+  "solidjs/solid": {
+   "stars": 37086,
+   "language": "TypeScript",
+   "created": "2018-04-24",
+   "squash_share": 0.507,
+   "head": "2fc31b02008abba7db0f8dda0b4138fbd928f82a",
+   "bots_left_out": 20
+  },
+  "jdx/mise": {
+   "stars": 37009,
+   "language": "Rust",
+   "created": "2023-01-09",
+   "squash_share": 0.987,
+   "head": "7ad1c24dad8c925b97be649ffc37d8e59797732a",
+   "bots_left_out": 568
+  },
+  "seaweedfs/seaweedfs": {
+   "stars": 36558,
+   "language": "Go",
+   "created": "2014-07-14",
+   "squash_share": 0.485,
+   "head": "5e8d080040bd4200f66d2d83a7e21288bdb432c1",
+   "bots_left_out": 456
+  },
+  "qdrant/qdrant": {
+   "stars": 36017,
+   "language": "Rust",
+   "created": "2020-05-30",
+   "squash_share": 0.971,
+   "head": "9195906acdca6701c8cff9e348e3779ba7be4a9e",
+   "bots_left_out": 383
+  },
+  "microsoft/WSL": {
+   "stars": 34615,
+   "language": "C++",
+   "created": "2016-04-06",
+   "squash_share": 0.997,
+   "head": "fb8844bccaba73cf7c2f94c86c0186cee5fdb5e1",
+   "bots_left_out": 3
+  },
+  "apache/kafka": {
+   "stars": 34473,
+   "language": "Java",
+   "created": "2011-08-15",
+   "squash_share": 0.995,
+   "head": "7aff26cb35d23e610ccef2988a1574e5e7fdb6cf",
+   "bots_left_out": 2
+  },
+  "nicolargo/glances": {
+   "stars": 34105,
+   "language": "Python",
+   "created": "2011-12-04",
+   "squash_share": 0.017,
+   "head": "ad1563ceb4d11c3b145cd324ce28d5dee195083b",
+   "bots_left_out": 11
+  },
+  "topoteretes/cognee": {
+   "stars": 33980,
+   "language": "Python",
+   "created": "2023-08-16",
+   "squash_share": 0.068,
+   "head": "21d8e0fc61713c499afe37b37310a8527a9de000",
+   "bots_left_out": 13
+  },
+  "onyx-dot-app/onyx": {
+   "stars": 33774,
+   "language": "Python",
+   "created": "2023-04-27",
+   "squash_share": 1.0,
+   "head": "16f0473d8496adf90c5ff3aaa97208e226d55cf5",
+   "bots_left_out": 488
+  },
+  "emilk/egui": {
+   "stars": 32809,
+   "language": "Rust",
+   "created": "2019-01-13",
+   "squash_share": 0.976,
+   "head": "8eb1d277db1811d96594f6dad394df57683c1e04",
+   "bots_left_out": 0
+  },
+  "openai/openai-python": {
+   "stars": 32356,
+   "language": "Python",
+   "created": "2020-10-25",
+   "squash_share": 0.752,
+   "head": "249599d8c6a48288735a5815cbabbd52c03f13de",
+   "bots_left_out": 183
+  },
+  "AvaloniaUI/Avalonia": {
+   "stars": 31927,
+   "language": "C#",
+   "created": "2013-12-05",
+   "squash_share": 0.986,
+   "head": "69dc1c1e02e72ffa73f57f28c95cfdc39a976e12",
+   "bots_left_out": 1
+  },
+  "ComposioHQ/composio": {
+   "stars": 31574,
+   "language": "TypeScript",
+   "created": "2024-02-23",
+   "squash_share": 0.302,
+   "head": "b91f00517453fb7dab188e66853ecfa0bc5858c4",
+   "bots_left_out": 204
+  }
+ },
+ "failed": [],
+ "primary": {
+  "repos": 60,
+  "labelled": 41342,
+  "other": 129679,
+  "labelled_rate": 0.23680518600938513,
+  "other_rate": 0.25222279628929895,
+  "ratio": 0.9274506605043208,
+  "ci": [
+   0.8792760923066681,
+   0.9772929110562879
+  ],
+  "lower_in": 33,
+  "higher_in": 18,
+  "same_in": 9,
+  "verdict": "about the same"
+ },
+ "secondary": {
+  "reverted": {
+   "repos": 60,
+   "labelled": 41342,
+   "other": 129679,
+   "labelled_rate": 0.0025397900440230275,
+   "other_rate": 0.003238766492647229,
+   "ratio": 0.8061988095171001,
+   "ci": [
+    0.6309748727281617,
+    1.0434720390301242
+   ],
+   "lower_in": 24,
+   "higher_in": 10,
+   "same_in": 26,
+   "verdict": "not shown"
+  },
+  "reworked by a fix-titled commit": {
+   "repos": 60,
+   "labelled": 41342,
+   "other": 129679,
+   "labelled_rate": 0.11097673068550143,
+   "other_rate": 0.10025524564501577,
+   "ratio": 0.9933154044679555,
+   "ci": [
+    0.8969528370655037,
+    1.0790595516107797
+   ],
+   "lower_in": 33,
+   "higher_in": 22,
+   "same_in": 5,
+   "verdict": "about the same"
+  },
+  "at least 20% deleted in 30 days": {
+   "repos": 60,
+   "labelled": 41342,
+   "other": 129679,
+   "labelled_rate": 0.2978810894489865,
+   "other_rate": 0.31123003724581466,
+   "ratio": 0.9383668953251912,
+   "ci": [
+    0.8986171411692895,
+    0.9804695090234553
+   ],
+   "lower_in": 30,
+   "higher_in": 23,
+   "same_in": 7,
+   "verdict": "about the same"
+  },
+  "at least 50% deleted in 30 days": {
+   "repos": 60,
+   "labelled": 41342,
+   "other": 129679,
+   "labelled_rate": 0.1671181848967152,
+   "other_rate": 0.1864681251397682,
+   "ratio": 0.9010944174758746,
+   "ci": [
+    0.8273695537391843,
+    0.979286467374186
+   ],
+   "lower_in": 34,
+   "higher_in": 20,
+   "same_in": 6,
+   "verdict": "about the same"
+  },
+  "at least 30% deleted in 14 days": {
+   "repos": 60,
+   "labelled": 41342,
+   "other": 129679,
+   "labelled_rate": 0.17060132552851823,
+   "other_rate": 0.18186444991093392,
+   "ratio": 0.9071416122472012,
+   "ci": [
+    0.8596583121706528,
+    0.959280863586273
+   ],
+   "lower_in": 34,
+   "higher_in": 21,
+   "same_in": 5,
+   "verdict": "about the same"
+  },
+  "without fix-titled commits": {
+   "repos": 60,
+   "labelled": 26701,
+   "other": 91191,
+   "labelled_rate": 0.2471443017115464,
+   "other_rate": 0.25344606375629175,
+   "ratio": 0.9331576797936393,
+   "ci": [
+    0.8673002158010219,
+    1.0044716868226
+   ],
+   "lower_in": 31,
+   "higher_in": 19,
+   "same_in": 10,
+   "verdict": "about the same"
+  },
+  "squash-style repos only": {
+   "repos": 36,
+   "labelled": 23785,
+   "other": 77617,
+   "labelled_rate": 0.18671431574521757,
+   "other_rate": 0.21034051818544908,
+   "ratio": 0.9385957800912375,
+   "ci": [
+    0.8765040108987118,
+    1.0086689366229855
+   ],
+   "lower_in": 18,
+   "higher_in": 12,
+   "same_in": 6,
+   "verdict": "about the same"
+  },
+  "other repos": {
+   "repos": 24,
+   "labelled": 17557,
+   "other": 52062,
+   "labelled_rate": 0.30466480606026086,
+   "other_rate": 0.3146632860819792,
+   "ratio": 0.9179932537521676,
+   "ci": [
+    0.8346706755123219,
+    0.9971539340148922
+   ],
+   "lower_in": 15,
+   "higher_in": 6,
+   "same_in": 3,
+   "verdict": "about the same"
+  },
+  "commits with 1 to 20 added lines": {
+   "repos": 60,
+   "labelled": 11207,
+   "other": 43941,
+   "labelled_rate": 0.2650129383421076,
+   "other_rate": 0.28306137775653717,
+   "ratio": 0.8992708495759033,
+   "ci": [
+    0.8291330276542298,
+    0.9468761327461889
+   ],
+   "lower_in": 34,
+   "higher_in": 19,
+   "same_in": 7,
+   "verdict": "about the same"
+  },
+  "commits with 21 to 100": {
+   "repos": 60,
+   "labelled": 13927,
+   "other": 42661,
+   "labelled_rate": 0.22546133409923172,
+   "other_rate": 0.23281217036637677,
+   "ratio": 0.9161135936584454,
+   "ci": [
+    0.8471289213115447,
+    0.9940080387337645
+   ],
+   "lower_in": 32,
+   "higher_in": 21,
+   "same_in": 7,
+   "verdict": "about the same"
+  },
+  "commits with more than 100": {
+   "repos": 60,
+   "labelled": 16208,
+   "other": 43077,
+   "labelled_rate": 0.22704837117472854,
+   "other_rate": 0.23998885716275506,
+   "ratio": 0.9649499175431806,
+   "ci": [
+    0.895722039793924,
+    1.038753015936579
+   ],
+   "lower_in": 32,
+   "higher_in": 25,
+   "same_in": 3,
+   "verdict": "about the same"
+  },
+  "claude-labelled vs other": {
+   "repos": 60,
+   "labelled": 31597,
+   "other": 129679,
+   "labelled_rate": 0.24052916416115455,
+   "other_rate": 0.25222279628929895,
+   "ratio": 0.9388226733929276,
+   "ci": [
+    0.8740554320479293,
+    0.9973866772189213
+   ],
+   "lower_in": 38,
+   "higher_in": 17,
+   "same_in": 5,
+   "verdict": "about the same"
+  },
+  "copilot-labelled vs other": {
+   "repos": 48,
+   "labelled": 2269,
+   "other": 116031,
+   "labelled_rate": 0.21022476862053768,
+   "other_rate": 0.24920064465530764,
+   "ratio": 1.0054377547536455,
+   "ci": [
+    0.9142300804968367,
+    1.133308562222349
+   ],
+   "lower_in": 30,
+   "higher_in": 17,
+   "same_in": 1,
+   "verdict": "about the same"
+  },
+  "codex-labelled vs other": {
+   "repos": 21,
+   "labelled": 902,
+   "other": 67460,
+   "labelled_rate": 0.2394678492239468,
+   "other_rate": 0.25207530388378296,
+   "ratio": 0.9035333136334184,
+   "ci": [
+    0.6202818204486699,
+    1.410912195670075
+   ],
+   "lower_in": 15,
+   "higher_in": 5,
+   "same_in": 1,
+   "verdict": "not shown"
+  },
+  "cursor-labelled vs other": {
+   "repos": 41,
+   "labelled": 5434,
+   "other": 113662,
+   "labelled_rate": 0.24217887375782113,
+   "other_rate": 0.26225123612113105,
+   "ratio": 0.8387649299728348,
+   "ci": [
+    0.734590769889047,
+    1.0450482232302505
+   ],
+   "lower_in": 25,
+   "higher_in": 13,
+   "same_in": 3,
+   "verdict": "not shown"
+  },
+  "C# repos": {
+   "repos": 2,
+   "labelled": 623,
+   "other": 1489,
+   "labelled_rate": 0.15248796147672553,
+   "other_rate": 0.0987239758226998,
+   "ratio": 1.0919133781649206,
+   "ci": [
+    0.8581192544831915,
+    1.1063037231284416
+   ],
+   "lower_in": 1,
+   "higher_in": 1,
+   "same_in": 0,
+   "verdict": "about the same"
+  },
+  "C++ repos": {
+   "repos": 2,
+   "labelled": 551,
+   "other": 1558,
+   "labelled_rate": 0.26860254083484575,
+   "other_rate": 0.20154043645699615,
+   "ratio": 1.2762559636667326,
+   "ci": [
+    0.810058057030463,
+    1.7383086684729445
+   ],
+   "lower_in": 1,
+   "higher_in": 1,
+   "same_in": 0,
+   "verdict": "not shown"
+  },
+  "Go repos": {
+   "repos": 4,
+   "labelled": 2155,
+   "other": 5284,
+   "labelled_rate": 0.12621809744779583,
+   "other_rate": 0.14401968205904617,
+   "ratio": 0.8193989061721967,
+   "ci": [
+    0.7636630696751928,
+    0.9664929069461584
+   ],
+   "lower_in": 3,
+   "higher_in": 1,
+   "same_in": 0,
+   "verdict": "reworked less often"
+  },
+  "Java repos": {
+   "repos": 2,
+   "labelled": 234,
+   "other": 3890,
+   "labelled_rate": 0.04700854700854701,
+   "other_rate": 0.0712082262210797,
+   "ratio": 0.6834421457465911,
+   "ci": [
+    0.3489322078739815,
+    0.8637481085411165
+   ],
+   "lower_in": 2,
+   "higher_in": 0,
+   "same_in": 0,
+   "verdict": "reworked less often"
+  },
+  "Python repos": {
+   "repos": 20,
+   "labelled": 14942,
+   "other": 54576,
+   "labelled_rate": 0.19515459777807523,
+   "other_rate": 0.21608399296394018,
+   "ratio": 0.9249352929315101,
+   "ci": [
+    0.8345312375779819,
+    1.0409536433203803
+   ],
+   "lower_in": 12,
+   "higher_in": 6,
+   "same_in": 2,
+   "verdict": "about the same"
+  },
+  "Ruby repos": {
+   "repos": 1,
+   "labelled": 222,
+   "other": 1958,
+   "labelled_rate": 0.07657657657657657,
+   "other_rate": 0.0888661899897855,
+   "ratio": 0.8948185970531445,
+   "ci": [
+    0.8948185970531445,
+    0.8948185970531445
+   ],
+   "lower_in": 1,
+   "higher_in": 0,
+   "same_in": 0,
+   "verdict": "reworked less often"
+  },
+  "Rust repos": {
+   "repos": 7,
+   "labelled": 3860,
+   "other": 16125,
+   "labelled_rate": 0.21139896373056996,
+   "other_rate": 0.23714728682170544,
+   "ratio": 0.9159323111659996,
+   "ci": [
+    0.76230308607038,
+    1.0353501629482982
+   ],
+   "lower_in": 4,
+   "higher_in": 1,
+   "same_in": 2,
+   "verdict": "not shown"
+  },
+  "TypeScript repos": {
+   "repos": 22,
+   "labelled": 18755,
+   "other": 44799,
+   "labelled_rate": 0.29405491868834976,
+   "other_rate": 0.3441594678452644,
+   "ratio": 0.9277223819915419,
+   "ci": [
+    0.8573176665005506,
+    1.0053819096553298
+   ],
+   "lower_in": 9,
+   "higher_in": 8,
+   "same_in": 5,
+   "verdict": "about the same"
+  }
+ },
+ "sizes": {
+  "labelled_median_added": 63.0,
+  "other_median_added": 47
+ }
+}
