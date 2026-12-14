@@ -1,8 +1,8 @@
 """AI-labelled commits in any git history: which commits name an AI coding tool, and did they last?
 
 No logs are needed. A commit is AI-labelled when its message or its author names an AI coding tool:
-a `Co-Authored-By: Claude` line, Claude Code's "Generated with" line, Copilot's coding agent as the
-author, and so on. Labels undercount AI use (many people don't add them), so everything here is
+a `Co-Authored-By: Claude` or `Assisted-by: Claude` line, Claude Code's "Generated with" line, Copilot's
+coding agent as the author, and so on. Labels undercount AI use (many people don't add them), so everything here is
 about *labelled* commits; unlabelled AI work sits in the "other" group.
 
     reworked   later commits on the same branch deleted a share of the meaningful lines the commit
@@ -21,11 +21,16 @@ from aimpg import durable, gitkept
 
 DAY = 86400
 TOOLS = ("claude", "copilot", "cursor", "codex", "gemini", "devin", "aider", "openhands", "jules", "windsurf", "cline", "opencode", "amp")
-# A co-author or "generated with" line that names a tool, or a tool's own address
+_NAMES = r"claude|copilot|cursor(?: ?agent)?|codex|gemini|devin|aider|openhands|jules|windsurf|cline|opencode|amp"
+# A co-author, "assisted by" or "generated with" line that names a tool, or a co-author line with a tool's own address.
+# The address must be the one the tool signs with: "someone@openai.com" or "openai-sdks[bot]" is a person or a
+# release bot, not Codex. (The field study in docs/study/ai-labels ran with a looser rule, at commit 9b2955b; its
+# write-up reports what that rule got wrong.)
 _LABEL = re.compile(
-    r"^[ \t]*co-authored-by:[^\n<]*\b(claude|copilot|cursor(?: ?agent)?|codex|gemini|devin|aider|openhands|jules|windsurf|cline|opencode|amp)\b"
+    rf"^[ \t]*(?:co-authored-by|co-authored-by-agent|assisted-by):[^\n<]*\b({_NAMES})\b"
     r"|^[ \t]*(?:🤖 )?generated with \[?(claude) code"
-    r"|^[ \t]*co-authored-by:[^\n]*<[^>\n]*(anthropic|cursor|openai|ampcode|aider|openhands|devin)[^>\n]*>",
+    r"|^[ \t]*co-authored-by:[^\n]*<(?:noreply@(anthropic)\.com|cursoragent@(cursor)\.com|(?:codex|noreply)@(openai)\.com"
+    r"|amp@(ampcode)\.com|noreply@(aider)\.chat|(openhands)@all-hands\.dev|(?:\d+\+)?(devin)-ai-integration\[bot\]@users\.noreply\.github\.com)>",
     re.I | re.M)
 _ADDRESS_TOOL = {"anthropic": "claude", "openai": "codex", "ampcode": "amp"}
 # The tool is the commit's author (an agent that commits under its own name)

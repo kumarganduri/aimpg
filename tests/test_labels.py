@@ -19,6 +19,18 @@ LINES = "".join(f"value_number_{i} = compute_something({i})\n" for i in range(10
     ("Initial plan", "copilot-swe-agent[bot]", "198982749+Copilot@users.noreply.github.com", "copilot"),  # the agent is the author
     ("fix: z", "devin-ai-integration[bot]", "158243242+devin-ai-integration[bot]@users.noreply.github.com", "devin"),
     ("fix: z", "openhands", "openhands@all-hands.dev", "openhands"),
+    ("fix: y\n\nAssisted-by: Claude Sonnet 5", "Ann", "a@x.io", "claude"),  # other wordings people use
+    ("fix: y\n\nAssisted-By: Claude Opus 5.5, Claude Code", "Ann", "a@x.io", "claude"),
+    ("fix: y\n\nCo-authored-by-agent: Codex", "Ann", "a@x.io", "codex"),
+    ("fix: y\n\nCo-authored-by: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>", "Ann", "a@x.io", "devin"),
+    ("fix: y\n\nCo-authored-by: someone <noreply@aider.chat>", "Ann", "a@x.io", "aider"),
+    # an address that merely contains a vendor's name is a person or a release bot, not the tool
+    ("release: 3.35.0\n\nCo-authored-by: openai-sdks[bot] <284451331+openai-sdks[bot]@users.noreply.github.com>", "openai-sdks[bot]", "284451331+openai-sdks[bot]@users.noreply.github.com", None),
+    ("fix: y\n\nCo-authored-by: Jane Doe <jane@openai.com>", "Ann", "a@x.io", None),
+    ("fix: y\n\nCo-authored-by: Jane Doe <jane@anthropic.com>", "Ann", "a@x.io", None),
+    ("fix: y\n\nCo-authored-by: Bob <bob@cursorless.dev>", "Ann", "a@x.io", None),
+    ("fix: y\n\nCo-authored-by: Bob <devinb@example.com>", "Ann", "a@x.io", None),
+    ("fix: y\n\nAssisted-by: Bob <bob@example.com>", "Ann", "a@x.io", None),
     ("feat: x\n\nCo-authored-by: Claude Monet <monet@example.com>", "Ann", "a@x.io", "claude"),  # a name alone counts: known limit
     ("feat: add Claude and Copilot support to the settings page", "Ann", "a@x.io", None),  # naming a tool is not a label
     ("docs: how to use cursor\n\nCo-authored-by: Bob <bob@example.com>", "Ann", "a@x.io", None),
