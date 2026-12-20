@@ -2,6 +2,8 @@
 
 **Miles per gallon for AI coding.** Your AI bill tells you what you spent. aimpg tells you what you got for it: what each change cost that shipped and was still there 30 days later.
 
+![aimpg in one minute: why it exists, what it does, and what a study of 60 open-source projects found](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-explainer.gif)
+
 ## Why
 
 - **A bill shows spending, not results.** You can see the monthly invoice and the commit count. Neither says how much of the AI's work lasted.
@@ -18,7 +20,6 @@
 
 Everything runs on your machine. Nothing is uploaded.
 
-![aimpg: your receipt, the live status line, and Report No. 1's findings](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-clip.gif)
 
 ```bash
 uvx aimpg report          # your receipt, from the Claude Code / Codex logs on your machine
@@ -60,6 +61,8 @@ WORKING CHANGES (commits that shipped and lasted 30 days)
 *(Real output from the author's last 30 days.)*
 
 ## What you can do with it
+
+![aimpg: your receipt, the live status line, and Report No. 1's findings](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-clip.gif)
 
 ### 0. See it live while you work
 ```bash
