@@ -77,6 +77,21 @@ def render(s: dict) -> str:
         out += [f"No code commits in that period. Try a longer one: aimpg repo --days {s['days'] * 2}", ""]
         return "\n".join(out)
     tools = ", ".join(f"{tool} {n:,}" for tool, n in s["tools"].items())
+    shallow = ["  - This is a shallow clone, so some history is missing. For the full picture: git fetch --unshallow"] if s["shallow"] else []
+    if not other["commits"]:  # one group only: show how it fared, with no empty "Other" column
+        bots = f" ({s['bots_left_out']:,} dependency and CI bot commits were left out.)" if s["bots_left_out"] else ""
+        out += [f"  Every code commit here carries an AI tool's label: {ai['commits']:,}   ({tools})",
+                f"  There are no other commits to compare them with, so this shows how the labelled ones fared.{bots}", "",
+                "  REWORKED WITHIN 30 DAYS  (later commits deleted 30% or more of the lines the commit added)",
+                f"    {_rate(ai).strip()}", "", "  BY SIZE OF COMMIT (lines added)"]
+        out += [f"    {band['size']:<22}{_rate(band['labelled'])}" for band in s["by_size"]]
+        out += ["", f"  REVERTED OUTRIGHT   {ai['reverted']:,} of {ai['commits']:,}", "",
+                "How to read this",
+                "  - \"Reworked\" is not \"wrong\". Deleting lines can be normal iteration.",
+                "  - For scale: across 60 popular open-source projects, 23.7% of AI-labelled commits were reworked within",
+                "    30 days. Rates differ a lot from repo to repo, so this is a rough yardstick, not a target.",
+                f"    {STUDY_URL}", *shallow]
+        return "\n".join(out) + "\n"
     out += [f"  AI-labelled   {ai['commits']:>7,}   {ai['commits'] / total:4.0%} of code commits" + (f"   ({tools})" if tools else ""),
             f"  Other         {other['commits']:>7,}" + (f"   ({s['bots_left_out']:,} dependency and CI bot commits left out)" if s["bots_left_out"] else ""), ""]
     if not ai["commits"]:
@@ -103,9 +118,7 @@ def render(s: dict) -> str:
             "  - Labels undercount AI use: unlabelled AI work sits in \"other\", which pulls the two rates together.",
             "  - \"Reworked\" is not \"wrong\". Deleting lines can be normal iteration.",
             "  - For scale: across 60 popular open-source projects the figure was 0.93 times as often.",
-            f"    {STUDY_URL}"]
-    if s["shallow"]:
-        out += ["  - This is a shallow clone, so some history is missing. For the full picture: git fetch --unshallow"]
+            f"    {STUDY_URL}", *shallow]
     return "\n".join(out) + "\n"
 
 

@@ -50,6 +50,14 @@ def test_too_few_commits_shows_rates_but_no_comparison(tmp_path):
     assert "33.3%   (1 of 3)" in text and "Too few commits to compare" in text and "times as often:" not in text
 
 
+def test_a_repo_where_every_commit_is_labelled_shows_one_group_and_no_empty_column(tmp_path):
+    r = build(tmp_path / "repo", labelled=4, other=0, rework_labelled=1)
+    text = repo_cmd.render(repo_cmd.summarize(str(r.path)))
+    assert "Every code commit here carries an AI tool's label: 4   (claude 4)" in text
+    assert "no other commits to compare" in text and "25.0%   (1 of 4)" in text and "REVERTED OUTRIGHT   0 of 4" in text
+    assert "Other" not in text and "Too few" not in text and "—" not in text.split("BY SIZE")[0]
+
+
 def test_no_labels_says_so_without_claiming_no_ai(tmp_path):
     r = build(tmp_path / "repo", labelled=0, other=3)
     text = repo_cmd.render(repo_cmd.summarize(str(r.path)))
