@@ -161,6 +161,14 @@ For a standard figure, `aimpg sci --json sci.json` reports your carbon intensity
   per working change         available from 2026-10-13
 ```
 
+### 8. See whether AI-labelled commits last in any repo (no logs needed)
+```bash
+uvx aimpg repo
+```
+Run it inside any git repo, or give a path. It finds the commits that carry an AI tool's label (a `Co-Authored-By: Claude` or `Assisted-by:` line, Claude Code's "Generated with" line, or an agent such as Copilot as the author) and compares them with the other commits of the same repo: how often later commits deleted 30% or more of the lines within 30 days, by size of commit, and how often a commit was reverted outright. Nothing is uploaded and no model is called; it reads git history only.
+
+This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
+
 ## Privacy
 
 `report`, `pr` and `export` run entirely on your machine with no network calls (except `--fetch` for `git fetch`, and `pr --post`, which talks to GitHub). Your code and prompts are never uploaded. Replays send only the agent's own work to the model API, from a sandbox that can't read your home folder.
