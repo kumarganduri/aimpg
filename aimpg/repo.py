@@ -122,11 +122,95 @@ def render(s: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+# ---------------------------------------------------------------- the share card (`aimpg repo --share`)
+
+def card_parts(s: dict, name: bool = True) -> dict | None:
+    """What the card says: one big number with its label, three rows and a caution. None when the repo
+    has no AI-labelled code commits in the period (nothing to show)."""
+    ai, other = s["labelled"], s["other"]
+    if not ai["commits"]:
+        return None
+    total = ai["commits"] + other["commits"]
+    pct = lambda g: f"{g['reworked'] / g['commits']:.1%}"  # noqa: E731
+    title = f"AI-LABELLED COMMITS · {s['repo'].upper()[:28]}" if name else "AI-LABELLED COMMITS IN MY REPO"
+    if not other["commits"]:
+        return {"title": title, "big": pct(ai), "label": "of AI-labelled commits were reworked within 30 days",
+                "rows": [("AI-labelled code commits (all of them)", f"{ai['commits']:,}"), ("Reverted outright", f"{ai['reverted']:,}"),
+                         ("Same rate across 60 open-source projects", "23.7%")],
+                "note": "\"Reworked\": later commits deleted 30% or more of its lines. Not the same as wrong."}
+    rows = [("AI-labelled code commits", f"{ai['commits']:,} ({ai['commits'] / total:.0%})"),
+            ("AI-labelled, reworked within 30 days", pct(ai)), ("Other commits, reworked within 30 days", pct(other))]
+    if s["enough"] and s["ratio"] is not None:
+        return {"title": title, "big": f"{s['ratio']:.2f}×", "label": "as often reworked as the other commits of the same size",
+                "rows": rows, "note": "One repo is a small sample, and labels undercount AI use."}
+    return {"title": title, "big": pct(ai), "label": "of AI-labelled commits were reworked within 30 days",
+            "rows": rows, "note": "Too few commits to compare the two groups. Labels undercount AI use."}
+
+
+def card_svg(parts: dict) -> str:
+    from html import escape as e
+
+    from aimpg.card import H, W
+
+    rows = "".join(
+        f'<text x="72" y="{392 + i * 52}" class="k">{e(k)}</text><text x="1128" y="{392 + i * 52}" class="v" text-anchor="end">{e(v)}</text>'
+        f'<line x1="72" y1="{408 + i * 52}" x2="1128" y2="{408 + i * 52}" class="rule"/>' for i, (k, v) in enumerate(parts["rows"]))
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+<style>
+.bg{{fill:#10292a}} .k{{font:500 26px "IBM Plex Sans",Helvetica,Arial,sans-serif;fill:#9fb9b2}}
+.v{{font:600 28px "IBM Plex Mono",Menlo,monospace;fill:#e2ece8}} .rule{{stroke:#24433f;stroke-width:1.5}}
+.eyebrow{{font:600 22px "IBM Plex Mono",Menlo,monospace;fill:#f0ad3a;letter-spacing:3px}}
+.big{{font:800 132px "Archivo","Helvetica Neue",Arial,sans-serif;fill:#ffffff}}
+.biglabel{{font:500 30px "IBM Plex Sans",Helvetica,Arial,sans-serif;fill:#e2ece8}}
+.tip{{font:500 24px "IBM Plex Sans",Helvetica,Arial,sans-serif;fill:#f0ad3a}}
+.foot{{font:500 22px "IBM Plex Mono",Menlo,monospace;fill:#9fb9b2}}
+</style>
+<rect class="bg" width="{W}" height="{H}"/>
+<rect x="0" y="0" width="{W}" height="8" fill="#f0ad3a"/>
+<text x="72" y="92" class="eyebrow">{e(parts["title"])}</text>
+<text x="66" y="236" class="big">{e(parts["big"])}</text>
+<text x="72" y="290" class="biglabel">{e(parts["label"])}</text>
+{rows}
+<text x="72" y="566" class="tip">{e(parts["note"])}</text>
+<text x="1128" y="606" class="foot" text-anchor="end">see yours: uvx aimpg repo</text>
+</svg>
+'''
+
+
+def post_text(s: dict, name: bool = True) -> str:
+    ai, other = s["labelled"], s["other"]
+    where = f"In {s['repo']}" if name else "In my repo"
+    rate = lambda g: f"{g['reworked'] / g['commits']:.1%}"  # noqa: E731
+    if not other["commits"]:
+        body = f"every code commit carries an AI label ({ai['commits']:,}); {rate(ai)} were reworked within 30 days."
+    else:
+        body = f"{rate(ai)} of {ai['commits']:,} AI-labelled commits were reworked within 30 days, against {rate(other)} of {other['commits']:,} others."
+        if s["enough"] and s["ratio"] is not None:
+            body += f" Same size of commit: {s['ratio']:.2f}× as often."
+    return f"{where}, {body} One repo is a small sample. From git history alone, with aimpg. See yours: uvx aimpg repo #AIcodingMPG"
+
+
+def write_card(s: dict, path: Path, name: bool = True) -> tuple[Path, Path | None] | None:
+    """Writes the SVG, and a PNG beside it where the machine can render one. None when there is nothing to show."""
+    from aimpg import card
+
+    parts = card_parts(s, name)
+    if parts is None:
+        return None
+    path = path.with_suffix(".svg")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(card_svg(parts))
+    return path, card.to_png(path)
+
+
 def add_parser(sub) -> None:
     p = sub.add_parser("repo", help="in any git repo: do commits labelled as AI-written last as long as the rest? (no logs needed)")
     p.add_argument("path", nargs="?", type=Path, default=Path("."), help="the repo (default: current folder)")
     p.add_argument("--days", type=int, default=365, help="how far back to read (default 365)")
     p.add_argument("--json", type=Path, default=None, help="also write the numbers as JSON")
+    p.add_argument("--share", type=Path, nargs="?", const=Path("aimpg-repo.svg"), default=None, metavar="FILE",
+                   help="also write a share card (SVG, plus PNG where possible)")
+    p.add_argument("--no-name", action="store_true", help="leave the repo's name off the share card and post text")
 
 
 def main(args) -> int:
@@ -141,4 +225,20 @@ def main(args) -> int:
     print(render(summary), end="")
     if args.json:
         args.json.write_text(json.dumps(summary, indent=1))
+    if args.share:
+        try:
+            got = write_card(summary, args.share, name=not args.no_name)
+        except Exception as exc:  # the numbers above are already printed; a renderer problem must not hide them
+            svg_path = args.share.with_suffix(".svg")
+            if not svg_path.is_file():
+                print(f"\nCouldn't write the share card: {exc}")
+                return 1
+            print(f"\n(Couldn't render the PNG: {exc}; the SVG is still written.)")
+            got = (svg_path, None)
+        if got is None:
+            print("\nNo share card: this repo has no AI-labelled code commits in that period.")
+            return 0
+        shown = "the repo's name is left out" if args.no_name else "it shows the repo's name; --no-name leaves it out"
+        print(f"\nShare card: {got[1] or got[0]} (counts and rates only: no commit messages, authors or code; {shown})")
+        print(f"Post text:  {post_text(summary, name=not args.no_name)}")
     return 0

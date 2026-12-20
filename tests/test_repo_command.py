@@ -97,3 +97,65 @@ def test_empty_repo_and_shallow_clone(tmp_path, capsys):
     r = build(tmp_path / "full", labelled=2, other=2)
     subprocess.run(["git", "clone", "-q", "--depth", "3", f"file://{r.path}", str(tmp_path / "shallow")], check=True, capture_output=True)
     assert "shallow clone" in repo_cmd.render(repo_cmd.summarize(str(tmp_path / "shallow")))
+
+
+def no_png(monkeypatch):
+    from aimpg import card
+
+    monkeypatch.setattr(card, "to_png", lambda p: None)  # no browser in tests
+
+
+def test_share_card_leads_with_the_comparison_when_there_are_enough_commits(tmp_path, monkeypatch):
+    no_png(monkeypatch)
+    r = build(tmp_path / "repo", labelled=30, other=30, rework_labelled=3, rework_other=6)
+    s = repo_cmd.summarize(str(r.path))
+    parts = repo_cmd.card_parts(s)
+    assert parts["big"] == "0.50×" and "same size" in parts["label"]
+    assert ("AI-labelled, reworked within 30 days", "10.0%") in parts["rows"] and ("Other commits, reworked within 30 days", "20.0%") in parts["rows"]
+    svg_path, png = repo_cmd.write_card(s, tmp_path / "out" / "card.png")
+    assert svg_path.name == "card.svg" and png is None
+    text = svg_path.read_text()
+    assert "AI-LABELLED COMMITS · REPO" in text and "0.50×" in text and "uvx aimpg repo" in text and "small sample" in text
+    post = repo_cmd.post_text(s)
+    assert "\n" not in post and "In repo, 10.0% of 30 AI-labelled commits" in post and "0.50× as often" in post and "uvx aimpg repo" in post
+
+
+def test_share_card_shows_rates_without_a_ratio_when_there_are_too_few(tmp_path):
+    r = build(tmp_path / "repo", labelled=3, other=4, rework_labelled=1)
+    s = repo_cmd.summarize(str(r.path))
+    parts = repo_cmd.card_parts(s)
+    assert parts["big"] == "33.3%" and "Too few commits" in parts["note"] and "×" not in repo_cmd.card_svg(parts)
+    assert "as often" not in repo_cmd.post_text(s)
+
+
+def test_share_card_for_a_repo_where_every_commit_is_labelled(tmp_path):
+    r = build(tmp_path / "repo", labelled=4, other=0, rework_labelled=1)
+    s = repo_cmd.summarize(str(r.path))
+    parts = repo_cmd.card_parts(s)
+    assert parts["big"] == "25.0%" and parts["rows"][0] == ("AI-labelled code commits (all of them)", "4")
+    assert "every code commit carries an AI label (4); 25.0% were reworked" in repo_cmd.post_text(s)
+
+
+def test_share_card_can_leave_the_name_out_and_escapes_it(tmp_path):
+    r = build(tmp_path / "a<b>&co", labelled=2, other=2)
+    s = repo_cmd.summarize(str(r.path))
+    named = repo_cmd.card_svg(repo_cmd.card_parts(s))
+    assert "A&lt;B&gt;&amp;CO" in named and "<B>" not in named
+    hidden = repo_cmd.card_svg(repo_cmd.card_parts(s, name=False))
+    assert "IN MY REPO" in hidden and "CO" not in hidden.split("</style>")[1].split("uvx")[0].replace("COMMITS", "")
+    assert repo_cmd.post_text(s, name=False).startswith("In my repo,")
+
+
+def test_share_option_writes_the_card_and_says_what_is_on_it(tmp_path, monkeypatch, capsys):
+    no_png(monkeypatch)
+    r = build(tmp_path / "repo", labelled=2, other=2)
+    assert main(["repo", str(r.path), "--share", str(tmp_path / "c.svg"), "--no-name"]) == 0
+    out = capsys.readouterr().out
+    assert (tmp_path / "c.svg").is_file() and "Share card:" in out and "the repo's name is left out" in out and "Post text:  In my repo," in out
+
+
+def test_share_option_writes_nothing_when_no_commit_is_labelled(tmp_path, monkeypatch, capsys):
+    no_png(monkeypatch)
+    r = build(tmp_path / "repo", labelled=0, other=3)
+    assert main(["repo", str(r.path), "--share", str(tmp_path / "c.svg")]) == 0
+    assert not (tmp_path / "c.svg").exists() and "No share card" in capsys.readouterr().out
