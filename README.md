@@ -1,15 +1,35 @@
 # aimpg
 
-**Miles per gallon for AI coding.** See what your AI coding agent really costs in energy, money and CO₂, find out what would cut it, and test whether tools and models live up to their claims on *your* code.
+**Miles per gallon for AI coding.** Your AI bill tells you what you spent. aimpg tells you what you got for it: what each change cost that shipped and was still there 30 days later.
+
+## Why
+
+- **A bill shows spending, not results.** You can see the monthly invoice and the commit count. Neither says how much of the AI's work lasted.
+- **"The agent said it's done" is not evidence.** Code that is reverted or rewritten a week later was paid for twice.
+- **Model choice is usually a guess.** A cheaper model may do the same job on your code, or it may not. You can measure it.
+
+## What it does
+
+| Your question | Command | What it reads |
+|---|---|---|
+| What did my AI coding cost (money, energy, CO₂), and how much of that work lasted? | `uvx aimpg report` | The Claude Code, Codex or Cursor usage already on your machine |
+| Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay` | Your own past commits, redone in a sandbox and judged by your tests |
+| Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
+
+Everything runs on your machine. Nothing is uploaded.
 
 ![aimpg: your receipt, the live status line, and Report No. 1's findings](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-clip.gif)
 
 ```bash
 uvx aimpg report          # your receipt, from the Claude Code / Codex logs on your machine
 uvx aimpg report --demo   # no logs? a sample receipt from made-up data
+uvx aimpg repo            # in any git repo: do AI-labelled commits last as long as the rest?
 ```
 
-**[Report No. 1: what AI coding costs per solved task](https://kumarganduri.github.io/aimpg-scoreboard/report-1/)**: 984 pre-registered reruns of 56 real commits. Haiku 5.5 was about 6× cheaper per solved task than Sonnet 5.5 while solving almost as much, and starting a fresh session for the next task cost 13% more than continuing.
+## What we have measured so far
+
+- **[Report No. 1: what AI coding costs per solved task](https://kumarganduri.github.io/aimpg-scoreboard/report-1/)**: 984 pre-registered reruns of 56 real commits. Haiku 5.5 was about 6× cheaper per solved task than Sonnet 5.5 while solving almost as much, and starting a fresh session for the next task cost 13% more than continuing.
+- **[Field study: do AI-labelled commits last?](https://kumarganduri.github.io/aimpg-scoreboard/ai-labels/)** In 60 popular open-source projects, 41,342 commits labelled as AI-written were rewritten 0.93 times as often as the 129,679 other commits: about the same. It does not show that AI-written code is as good as human-written code; labels are voluntary.
 
 **What should Report No. 2 test?** [Suggest a setup or a claim to check](https://github.com/kumarganduri/aimpg/discussions/2).
 
