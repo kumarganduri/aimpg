@@ -3,7 +3,8 @@
     python docs/study/ai-labels/results/make_page.py OUT.html [REPORT1_PAGE.html]
 
 The page reuses the stylesheet of Report No. 1's page (second argument, default ../../report-1's built page
-in a sibling aimpg-scoreboard checkout), so both pages look alike.
+in a sibling aimpg-scoreboard checkout), so both pages look alike. It expects explainer.mp4 and explainer.jpg
+(the one-minute video and its first frame) next to it on the site.
 """
 
 import csv
@@ -87,6 +88,12 @@ before any of these projects was analyzed, and every number can be recomputed fr
 <div class="facts">
 <div><b>60</b>open-source repos</div><div><b>{p['labelled']:,}</b>AI-labelled commits</div><div><b>{p['other']:,}</b>other commits</div><div><b>{p['ratio']:.2f}×</b>as often reworked</div>
 </div>
+
+<h2>In one minute</h2>
+<p>Why this was measured, what was found, and how to try it on your own repo. No sound.</p>
+<figure style="padding:0;overflow:hidden"><video controls muted playsinline preload="metadata" poster="explainer.jpg"
+style="display:block;width:100%;max-width:640px;margin:0 auto" aria-label="A 57-second silent video: why aimpg exists, what it does,
+and the study's result (AI-labelled commits were rewritten about as often as the rest)."><source src="explainer.mp4" type="video/mp4"></video></figure>
 
 <h2>The result</h2>
 <p>A commit counts as <b>reworked</b> when, within 30 days, later commits deleted 30% or more of the lines it added.
