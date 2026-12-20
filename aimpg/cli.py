@@ -5,6 +5,7 @@
     export    one CSV row per AI-assisted commit, for teams and sustainability reports
     replay    compare agent setups and models on your own past commits
     live      install/uninstall the live status line + post-commit note in Claude Code
+    repo      in any git repo: do commits labelled as AI-written last as long as the rest? (no logs needed)
 """
 
 from __future__ import annotations
@@ -134,6 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     hook = sub.add_parser("hook")  # called by Claude Code
     hook.add_argument("event", choices=("post-commit",))
 
+    from aimpg import repo as repo_mod
+
+    repo_mod.add_parser(sub)
     replay_cli.add_parser(sub)
     verify_mod.add_parser(sub)
     scoreboard_mod.add_parsers(sub)
@@ -143,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
     study_cli.add_parser(sub)
     sub.metavar = "{" + ",".join(a.dest for a in sub._choices_actions) + "}"  # the public commands only
     args = parser.parse_args(argv)
+    if args.command == "repo":
+        return repo_mod.main(args)
     if args.command == "replay":
         return replay_cli.main(args)
     if args.command == "verify":

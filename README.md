@@ -15,7 +15,7 @@ uvx aimpg report --demo   # no logs? a sample receipt from made-up data
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.6.3` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.9.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.6.3   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.9.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -160,6 +160,14 @@ For a standard figure, `aimpg sci --json sci.json` reports your carbon intensity
   per AI-assisted commit     19.3–185 g CO₂e
   per working change         available from 2026-10-13
 ```
+
+### 8. See whether AI-labelled commits last in any repo (no logs needed)
+```bash
+uvx aimpg repo
+```
+Run it inside any git repo, or give a path. It finds the commits that carry an AI tool's label (a `Co-Authored-By: Claude` or `Assisted-by:` line, Claude Code's "Generated with" line, or an agent such as Copilot as the author) and compares them with the other commits of the same repo: how often later commits deleted 30% or more of the lines within 30 days, by size of commit, and how often a commit was reverted outright. Nothing is uploaded and no model is called; it reads git history only.
+
+This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
 
 ## Privacy
 
