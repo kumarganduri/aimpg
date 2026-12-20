@@ -13,7 +13,7 @@
 | Your question | Command | What it reads |
 |---|---|---|
 | What did my AI coding cost (money, energy, CO₂), and how much of that work lasted? | `uvx aimpg report` | The Claude Code, Codex or Cursor usage already on your machine |
-| Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay` | Your own past commits, redone in a sandbox and judged by your tests |
+| Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
 
 Everything runs on your machine. Nothing is uploaded.
