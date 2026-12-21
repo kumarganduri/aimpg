@@ -64,6 +64,7 @@ Reading these:
 - **Every definition of "reworked" points the same way:** ratios from 0.90 to 0.99.
 - **Reverted commits are rare in both groups** (0.3%), and the comparison is not settled.
 - **By tool:** Claude labels are most of the sample (31,597 commits). Cursor and Codex have intervals too wide to say anything, and the Codex numbers include the mislabelled bot commits above.
+- **Added 2026-12-21, after publication:** the detector credited a commit signed by Aider to the model named after it, so `Co-authored-by: aider (gemini/…)` counted as Gemini, and one naming a Claude model as Claude. Such commits were counted as AI-labelled either way, so the primary result is not affected. The per-tool rows may include some Aider commits; the stored data has no commit messages, so they cannot be counted (across all 184 repos read, 0 commits were credited to Aider and 374 to Gemini). Fixed in the tool in [#22](https://github.com/kumarganduri/aimpg/pull/22).
 
 ### By language
 Most languages have very few repos here, so these say little. A statement in this table for a language with one or two repos should not be quoted.
