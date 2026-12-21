@@ -27,7 +27,7 @@ _NAMES = r"claude|copilot|cursor(?: ?agent)?|codex|gemini|devin|aider|openhands|
 # release bot, not Codex. (The field study in docs/study/ai-labels ran with a looser rule, at commit 9b2955b; its
 # write-up reports what that rule got wrong.)
 _LABEL = re.compile(
-    rf"^[ \t]*(?:co-authored-by|co-authored-by-agent|assisted-by):[^\n<]*\b({_NAMES})\b"
+    rf"^[ \t]*(?:co-authored-by|co-authored-by-agent|assisted-by):[^\n<]*?\b({_NAMES})\b"
     r"|^[ \t]*(?:🤖 )?generated with \[?(claude) code"
     r"|^[ \t]*co-authored-by:[^\n]*<(?:noreply@(anthropic)\.com|cursoragent@(cursor)\.com|(?:codex|noreply)@(openai)\.com"
     r"|amp@(ampcode)\.com|aider@(aider)\.chat|(openhands)@all-hands\.dev|(?:\d+\+)?(devin)-ai-integration\[bot\]@users\.noreply\.github\.com)>",
