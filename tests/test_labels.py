@@ -23,7 +23,8 @@ LINES = "".join(f"value_number_{i} = compute_something({i})\n" for i in range(10
     ("fix: y\n\nAssisted-By: Claude Opus 5.5, Claude Code", "Ann", "a@x.io", "claude"),
     ("fix: y\n\nCo-authored-by-agent: Codex", "Ann", "a@x.io", "codex"),
     ("fix: y\n\nCo-authored-by: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>", "Ann", "a@x.io", "devin"),
-    ("fix: y\n\nCo-authored-by: someone <noreply@aider.chat>", "Ann", "a@x.io", "aider"),
+    ("fix: y\n\nCo-authored-by: someone <aider@aider.chat>", "Ann", "a@x.io", "aider"),  # the address Aider writes
+    ("fix: y\n\nCo-authored-by: aider (gemini/gemini-3.5-flash-lite) <aider@aider.chat>", "Ann", "a@x.io", "aider"),
     # an address that merely contains a vendor's name is a person or a release bot, not the tool
     ("release: 3.35.0\n\nCo-authored-by: openai-sdks[bot] <284451331+openai-sdks[bot]@users.noreply.github.com>", "openai-sdks[bot]", "284451331+openai-sdks[bot]@users.noreply.github.com", None),
     ("fix: y\n\nCo-authored-by: Jane Doe <jane@openai.com>", "Ann", "a@x.io", None),
