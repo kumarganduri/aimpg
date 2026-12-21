@@ -17,6 +17,7 @@
 | What did my AI coding cost (money, energy, CO₂), and how much of that work lasted? | `uvx aimpg report` | The Claude Code, Codex or Cursor usage already on your machine |
 | Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
+| Did changing CLAUDE.md or AGENTS.md change how long the AI's work lasts? | `uvx aimpg rules` | Git history only: no logs, no model |
 
 Everything runs on your machine. Nothing is uploaded.
 
@@ -193,6 +194,14 @@ Run it inside any git repo, or give a path. It finds the commits that carry an A
 Add `--share` for a card image of the result and a one-line post to go with it (counts and rates only; `--no-name` leaves the repo's name off).
 
 This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
+
+### 9. See what happened when your instructions file changed (no logs needed)
+```bash
+uvx aimpg rules
+```
+Repos keep standing instructions for coding agents in files such as `CLAUDE.md`, `AGENTS.md` or `.cursorrules`. `aimpg rules` reads when those files changed, cuts the repo's history into periods at the biggest changes, and shows for each period how many AI-labelled commits were reworked within 30 days. The other commits are shown beside them: when both groups move together, the cause is the project, not the file.
+
+It is a before/after comparison on one repo, not an experiment. It can show that something changed after you rewrote your instructions, not that the rewrite caused it. Periods with few commits swing a lot by chance, so a change only starts a period when at least 20 AI-labelled commits sit on each side of it.
 
 ## Privacy
 
