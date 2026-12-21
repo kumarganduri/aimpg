@@ -7,6 +7,7 @@
     live      install/uninstall the live status line + post-commit note in Claude Code
     repo      in any git repo: do commits labelled as AI-written last as long as the rest? (no logs needed)
     rules     in any git repo: did changing CLAUDE.md / AGENTS.md change how long AI-labelled commits last?
+    where     in any git repo: which folders have AI-labelled commits reworked most, and which commits lost the most?
 """
 
 from __future__ import annotations
@@ -138,9 +139,11 @@ def main(argv: list[str] | None = None) -> int:
 
     from aimpg import repo as repo_mod
     from aimpg import rules as rules_mod
+    from aimpg import where as where_mod
 
     repo_mod.add_parser(sub)
     rules_mod.add_parser(sub)
+    where_mod.add_parser(sub)
     replay_cli.add_parser(sub)
     verify_mod.add_parser(sub)
     scoreboard_mod.add_parsers(sub)
@@ -154,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
         return repo_mod.main(args)
     if args.command == "rules":
         return rules_mod.main(args)
+    if args.command == "where":
+        return where_mod.main(args)
     if args.command == "replay":
         return replay_cli.main(args)
     if args.command == "verify":

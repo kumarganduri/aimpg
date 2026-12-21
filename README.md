@@ -18,6 +18,7 @@
 | Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
 | Did changing CLAUDE.md or AGENTS.md change how long the AI's work lasts? | `uvx aimpg rules` | Git history only: no logs, no model |
+| In which folders is the AI's work redone most, and which commits lost the most? | `uvx aimpg where` | Git history only: no logs, no model |
 
 Everything runs on your machine. Nothing is uploaded.
 
@@ -202,6 +203,26 @@ uvx aimpg rules
 Repos keep standing instructions for coding agents in files such as `CLAUDE.md`, `AGENTS.md` or `.cursorrules`. `aimpg rules` reads when those files changed, cuts the repo's history into periods at the biggest changes, and shows for each period how many AI-labelled commits were reworked within 30 days. The other commits are shown beside them: when both groups move together, the cause is the project, not the file.
 
 It is a before/after comparison on one repo, not an experiment. It can show that something changed after you rewrote your instructions, not that the rewrite caused it. Periods with few commits swing a lot by chance, so a change only starts a period when at least 20 AI-labelled commits sit on each side of it.
+
+### 10. See where the AI's work is redone (no logs needed)
+```bash
+uvx aimpg where
+```
+`aimpg repo` gives one rate for the whole repo. `aimpg where` splits it by folder and marks the folders where AI-labelled commits are reworked far more often than in the rest of the repo, unless the other commits there are reworked just as often (then the folder is busy for everyone). It also lists the AI-labelled commits that lost the most lines within 30 days, each with the commit that did most of the deleting, so you can read why instead of guessing.
+
+```text
+  BY FOLDER  (most reworked first; folders with at least 10 AI-labelled commits)
+    Folder          AI-labelled, reworked   Other, reworked
+    api/            60.0% (12 of 20)        10.0% (1 of 10)         ◀ stands out
+    core/           6.7% (2 of 30)          —
+
+  ONE COMMIT DID 67% OF THE DELETING
+    035166c9  remove the v1 engine
+    It deleted 3,464 lines from 27 AI-labelled commits. That is usually a rewrite, a removed feature or
+    moved files, not 27 separate mistakes. Setting it aside, AI-labelled commits were reworked 12.6% (11 of 87).
+```
+
+When one commit did a quarter or more of all the deleting, it is named and the repo's rate is shown with it set aside: a rewrite is not the same thing as work that keeps getting redone. A folder that stands out is where missing context is costing the most, and a folder-level `CLAUDE.md` or `AGENTS.md` is the cheap thing to try; `aimpg rules` then shows whether anything moved. Moving or renaming files counts as deleting their lines, and a folder with a few dozen commits is a small sample; the output says so.
 
 ## Privacy
 
