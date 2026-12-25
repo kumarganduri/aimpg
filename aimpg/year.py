@@ -29,7 +29,8 @@ DEPTH = 3  # how many folders deep repos are looked for
 MIN_RATE = 20  # fewer judged commits than this in a group: its rework rate is not shown
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 TOOL_NAMES = {"claude": "Claude", "copilot": "Copilot", "cursor": "Cursor", "codex": "Codex", "gemini": "Gemini", "devin": "Devin", "aider": "Aider",
-              "openhands": "OpenHands", "jules": "Jules", "windsurf": "Windsurf", "cline": "Cline", "opencode": "OpenCode", "amp": "Amp"}
+              "openhands": "OpenHands", "jules": "Jules", "windsurf": "Windsurf", "cline": "Cline", "opencode": "OpenCode", "amp": "Amp",
+              "capy": "Capy", "antigravity": "Antigravity"}
 _SKIP_DIRS = {"node_modules", "Library", "Applications", "vendor", "venv", "site-packages", "target", "dist", "build"}
 # Code nobody typed: copied-in libraries and build output would drown the line counts
 _NOT_WRITTEN = re.compile(r"(^|/)(vendor|vendored|third_party|node_modules|dist|build|generated|__generated__|Pods)/|\.min\.(js|css)$|\.(pb\.go|g\.dart)$"

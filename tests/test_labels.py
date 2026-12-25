@@ -37,6 +37,20 @@ LINES = "".join(f"value_number_{i} = compute_something({i})\n" for i in range(10
     ("docs: how to use cursor\n\nCo-authored-by: Bob <bob@example.com>", "Ann", "a@x.io", None),
     ("chore: bump deps", "dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com", None),
     ("", "Ann", "a@x.io", None),
+    # less common credits, each seen in real projects in 2026
+    ("fix: y\n\nClaude-Session: https://claude.ai/code/session_01Rei", "Ann", "a@x.io", "claude"),
+    ("fix: y\n\nCo-authored-by: capy-ai[bot] <230910855+capy-ai[bot]@users.noreply.github.com>", "Ann", "a@x.io", "capy"),
+    ("fix: y\n\nAssisted-by: LLM", "Ann", "a@x.io", "other AI"),  # the wording Linux asked for in August 2026
+    ("fix: y\n\nAssisted-by: LLM coccinelle\nSigned-off-by: Ann <a@x.io>", "Ann", "a@x.io", "other AI"),
+    ("fix: y\n\nAssisted-by: gpt 5", "Ann", "a@x.io", "other AI"),
+    ("fix: y\n\nAssisted-by: OpenAI:GPT-5.6", "Ann", "a@x.io", "other AI"),
+    ("fix: y\n\nAssisted-by: GitHub_Copilot:gpt-5.6", "Ann", "a@x.io", "copilot"),
+    ("fix: y\n\nAssisted-by: Antigravity:gemini-3.5-pro", "Ann", "a@x.io", "gemini"),  # the model is named: unchanged
+    ("fix: y\n\nAssisted-by: Antigravity", "Ann", "a@x.io", "antigravity"),
+    ("fix: y\n\nAssisted-by: smatch:2.0 [static analysis]", "Ann", "a@x.io", None),  # a tool, but not an AI one
+    ("fix: y\n\nAssisted-by: Aiden Smith <aiden@example.com>", "Ann", "a@x.io", None),
+    ("fix: y\n\nAssisted-by: Glmer <g@example.com>", "Ann", "a@x.io", None),
+    ("docs: explain the Claude-Session: https://claude.ai/code/ line", "Ann", "a@x.io", None),
 ])
 def test_a_label_is_a_co_author_or_generated_line_or_an_agent_author(message, author, email, tool):
     assert labels.ai_tool(message, author, email) == tool
