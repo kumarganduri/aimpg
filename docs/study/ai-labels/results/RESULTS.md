@@ -148,6 +148,33 @@ The ratio is adjusted for commit size. Below 0.95 is "lower", above 1.05 "higher
 
 Repos differ a lot: from 0.35 to 3.64. Rework rates also differ a lot between repos for both groups (from about 2% to over 50%), mostly because some projects keep work-in-progress commits and others squash each pull request into one.
 
+## An outside comparison (added 2026-12-25, not pre-registered)
+After publication, Tim Ogilvie of Hokusai wrote that their own measurement across about 500 open-source repos found agents and people reworked at the same rate. Their public per-repo reports ([hokus.ai](https://hokus.ai/leaderboards/rework)) cover 15 of this study's 60 repos, so the two can be set side by side. The methods differ: they count merged pull requests that were "mostly rewritten within 30 days" and treat any detectable agent signal as agent work; this study counts commits where later commits deleted 30% or more of the added lines, and reads AI labels in the commit. Their figures are whole percents read from their pages on 2026-12-25 (pages dated 2026-10-01; zed-industries/zed 2026-12-01). `compare_hokusai.py` holds them and prints everything below.
+
+- **Which repos are reworked a lot: the two agree.** Ranking the 15 repos by overall rework rate gives a rank correlation of 0.89.
+- **Agent work against the rest, pooled: the two agree.** Ours: AI-labelled 19.6% of 18,400 commits, other 23.4% of 59,796. Theirs: agent 7.5% of 8,008 pull requests, no signal 8.9% of 21,623 (my sums from their whole percents, not figures they publish). Their rule is stricter, so their rates are lower; in both, agent work is reworked slightly less often.
+- **Which way a single repo leans: the two do not agree.** The gap has the same sign in 8 of the 13 repos where theirs is not zero, and the two sets of gaps correlate at 0.03. Most gaps are one or two points and their figures are rounded, so much of this is noise; the periods also differ. Two repos disagree by more: novuhq/novu (ours −8.8 points, theirs +5) and dotnet/aspnetcore (ours +2.3, theirs −4, on 55 agent pull requests).
+
+| Repo | Ours: AI-labelled | Ours: other | Ours: gap | Theirs: agent | Theirs: no signal | Theirs: gap |
+|---|---|---|---|---|---|---|
+| langgenius/dify | 31.3% | 25.8% | +5.4 | 8% | 7% | +1 |
+| zed-industries/zed | 21.2% | 22.3% | −1.1 | 4% | 6% | −2 |
+| python/cpython | 6.9% | 12.1% | −5.2 | 3% | 5% | −2 |
+| pandas-dev/pandas | 4.4% | 5.1% | −0.7 | 1% | 3% | −2 |
+| milvus-io/milvus | 11.4% | 15.1% | −3.7 | 4% | 7% | −3 |
+| getsentry/sentry | 21.2% | 23.7% | −2.5 | 8% | 10% | −2 |
+| ray-project/ray | 8.1% | 9.2% | −1.1 | 3% | 2% | +1 |
+| novuhq/novu | 21.6% | 30.3% | −8.8 | 15% | 10% | +5 |
+| mattermost/mattermost | 7.5% | 7.4% | +0.1 | 5% | 5% | 0 |
+| sgl-project/sglang | 25.3% | 24.9% | +0.4 | 9% | 10% | −1 |
+| CopilotKit/CopilotKit | 30.2% | 36.4% | −6.2 | 17% | 25% | −8 |
+| dotnet/aspnetcore | 17.7% | 15.5% | +2.3 | 4% | 8% | −4 |
+| langfuse/langfuse | 25.6% | 32.6% | −7.0 | 10% | 11% | −1 |
+| jdx/mise | 19.8% | 18.5% | +1.3 | 6% | 6% | 0 |
+| onyx-dot-app/onyx | 21.8% | 21.3% | +0.5 | 7% | 8% | −1 |
+
+What this adds: a second team with a different unit, rule and detector reaches the same overall answer on shared repos. What it does not add: support for reading one repo's lean as a fact about that project. I have no tie to Hokusai, which sells a rework-prediction product; their method was not audited here.
+
 ## What this does and does not say
 - **It says:** in these 60 projects, commits that carry an AI label hold up about as well over 30 days as the commits next to them.
 - **It does not say AI-written code is as good as human-written code.** Labels are voluntary. Much AI-assisted work carries no label and sits in the "other" group.
@@ -159,6 +186,7 @@ Repos differ a lot: from 0.35 to 3.64. Rework rates also differ a lot between re
 ## Deviations from the pre-registration
 - **Who did the hand check:** the pre-registration says the messages "are read"; they were read by Claude, not by a person.
 - **One extra check** (without openai/openai-python) was added after the hand check and is marked as not pre-registered.
+- **One outside comparison** (with Hokusai's reports on 15 shared repos) was added on 2026-12-25 and is marked as not pre-registered. No number of the study changed.
 - Nothing else changed. The scripts that produced the numbers are the frozen ones.
 
 ## Files
@@ -169,6 +197,7 @@ Repos differ a lot: from 0.35 to 3.64. Rework rates also differ a lot between re
 - [data.tar.gz](data.tar.gz): the commit rows of the 60 included repos (commit id, tool named, lines added, shares deleted, flags).
 - [handcheck.csv](handcheck.csv): the 200 commits read and the judgment on each.
 - [extras.py](extras.py): writes the two tables and the extra check.
+- [compare_hokusai.py](compare_hokusai.py): the outside comparison added on 2026-12-25, with the figures read from Hokusai's pages.
 
 To recompute:
 
