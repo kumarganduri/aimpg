@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from aimpg.gitkept import DAY, GitError, KeptChecker, load_commits
+from aimpg.gone import Moves, deletions
 
 MATURE_AFTER = 30 * DAY
 REWORK_SHARE = 0.30
@@ -110,33 +111,29 @@ def judge(ledger: dict[str, dict], now: float | None = None) -> Judged:
             result.unreadable.extend(recs)
             continue
         own = {c.sha: c for c in commits}
+        moves = Moves()
         for rec in recs:
             status = statuses.get(rec["sha"])
             if rec["sha"] in reverts:
                 result.reverted.append(rec)
             elif status is None or not status.is_kept:
                 result.not_kept.append(rec)
-            elif _reworked(own.get(rec["sha"]), later):
+            elif _reworked(own.get(rec["sha"]), later, moves):
                 result.reworked.append(rec)
             else:
                 result.durable.append(rec)
     return result
 
 
-def _reworked(commit, later) -> bool:
+def _reworked(commit, later, moves: Moves | None = None) -> bool:
     if commit is None:
         return False
     added = {p: lines for p, lines in commit.added.items() if lines}
     total = sum(len(v) for v in added.values())
     if total == 0:
         return False
-    gone = set()
-    for c in later:
-        if c.sha == commit.sha or not (commit.ts < c.ts <= commit.ts + MATURE_AFTER):
-            continue
-        for path, lines in added.items():
-            gone |= {(path, l) for l in lines & c.removed.get(path, set())}
-    return len(gone) / total >= REWORK_SHARE
+    gone = sum(1 for _ in deletions(added, commit.ts, later, MATURE_AFTER, moves))
+    return gone / total >= REWORK_SHARE
 
 
 def day(ts: float) -> str:

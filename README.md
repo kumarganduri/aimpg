@@ -38,7 +38,7 @@ uvx aimpg repo            # in any git repo: do AI-labelled commits last as long
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.12.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.13.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -166,7 +166,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.12.0   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.13.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -190,11 +190,11 @@ For a standard figure, `aimpg sci --json sci.json` reports your carbon intensity
 ```bash
 uvx aimpg repo
 ```
-Run it inside any git repo, or give a path. It finds the commits that carry an AI tool's label (a `Co-Authored-By: Claude` or `Assisted-by:` line, Claude Code's "Generated with" line, or an agent such as Copilot as the author) and compares them with the other commits of the same repo: how often later commits deleted 30% or more of the lines within 30 days, by size of commit, and how often a commit was reverted outright. Nothing is uploaded and no model is called; it reads git history only.
+Run it inside any git repo, or give a path. It finds the commits that carry an AI tool's label (a `Co-Authored-By: Claude` or `Assisted-by:` line, Claude Code's "Generated with" line, or an agent such as Copilot as the author) and compares them with the other commits of the same repo: how often later commits deleted 30% or more of the lines within 30 days, by size of commit, and how often a commit was reverted outright. Lines that a later commit moves to another file are followed there, not counted as deleted. Nothing is uploaded and no model is called; it reads git history only.
 
 Add `--share` for a card image of the result and a one-line post to go with it (counts and rates only; `--no-name` leaves the repo's name off).
 
-This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
+This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same; 0.91 when moved code is followed, as this command does), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
 
 ### 9. See what happened when your instructions file changed (no logs needed)
 ```bash
@@ -216,13 +216,13 @@ uvx aimpg where
     api/            60.0% (12 of 20)        10.0% (1 of 10)         ◀ stands out
     core/           6.7% (2 of 30)          —
 
-  ONE COMMIT DID 67% OF THE DELETING
+  ONE COMMIT DID 68% OF THE DELETING
     035166c9  remove the v1 engine
-    It deleted 3,464 lines from 27 AI-labelled commits. That is usually a rewrite, a removed feature or
-    moved files, not 27 separate mistakes. Setting it aside, AI-labelled commits were reworked 12.6% (11 of 87).
+    It deleted 3,476 lines from 27 AI-labelled commits. That is usually a rewrite or a removed feature,
+    not 27 separate mistakes. Setting it aside, AI-labelled commits were reworked 12.6% (11 of 87).
 ```
 
-When one commit did a quarter or more of all the deleting, it is named and the repo's rate is shown with it set aside: a rewrite is not the same thing as work that keeps getting redone. A folder that stands out is where missing context is costing the most, and a folder-level `CLAUDE.md` or `AGENTS.md` is the cheap thing to try; `aimpg rules` then shows whether anything moved. Moving or renaming files counts as deleting their lines, and a folder with a few dozen commits is a small sample; the output says so.
+When one commit did a quarter or more of all the deleting, it is named and the repo's rate is shown with it set aside: a rewrite is not the same thing as work that keeps getting redone. A folder that stands out is where missing context is costing the most, and a folder-level `CLAUDE.md` or `AGENTS.md` is the cheap thing to try; `aimpg rules` then shows whether anything moved. Lines moved to another file are followed there and not counted as deleted. A folder with a few dozen commits is a small sample; the output says so.
 
 ## Privacy
 
