@@ -173,6 +173,20 @@ After publication, Tim Ogilvie of Hokusai wrote that their own measurement acros
 | jdx/mise | 19.8% | 18.5% | +1.3 | 6% | 6% | 0 |
 | onyx-dot-app/onyx | 21.8% | 21.3% | +0.5 | 7% | 8% | −1 |
 
+**Why novuhq/novu disagrees (added 2026-12-25, after the table above).** Matching the pull requests one by one over Hokusai's period (merged April to July 2026) shows two causes, and the direction flips only when both apply. All rates here use this study's 30% rule, on commits whose title carries a pull request number.
+
+| What is counted | Agent / AI-labelled | The rest |
+|---|---|---|
+| This study's labels, code commits only | 24.8% of 500 | 35.0% of 343 |
+| Hokusai's labels, code commits only | 6.6% of 61 | 30.7% of 782 |
+| This study's labels, all commits | 28.7% of 645 | 32.7% of 394 |
+| Hokusai's labels, all commits | 37.0% of 135 | 29.2% of 904 |
+
+- **Dependency updates.** 81 of the 142 pull requests they mark as agent work are not in this study's code commits, and 70 of those change `pnpm-lock.yaml`. Of those 70, 64% count as reworked, probably because the next update overwrites the same lines.
+- **Cursor pull requests opened by a person.** 439 code pull requests carry an AI label here and "No agent signal" there. Of 25 picked at random and looked up on GitHub, all have a Cursor co-author line in the merge commit, 20 come from a `cursor/` branch, and all were opened by a person. Whether Hokusai means to leave these out is not known; they have been asked.
+
+This was checked for novu only, not for the other 14 shared repos. No number of the study changes.
+
 What this adds: a second team with a different unit, rule and detector reaches the same overall answer on shared repos. What it does not add: support for reading one repo's lean as a fact about that project. I have no tie to Hokusai, which sells a rework-prediction product; their method was not audited here.
 
 ## What this does and does not say
