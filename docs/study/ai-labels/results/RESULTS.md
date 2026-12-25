@@ -201,7 +201,7 @@ The study's rule counts a line as deleted when a later commit removes it from it
 - **The rates were too high.** In both groups, about a fifth of the commits counted as reworked no longer are.
 - **Single repos are less stable than the table above suggests.** 13 of 60 change side, and six go from one direction to the other: nicolargo/glances (1.84 to 0.34), HeyPuter/puter (1.29 to 0.46), jdx/mise (1.07 to 0.68), langgenius/dify (1.21 to 0.91), keycloak/keycloak (0.86 to 1.17) and pnpm/pnpm (0.89 to 1.31). electron/electron moves further out (1.74 to 2.51).
 
-Every other number on this page uses the published rule, including the comparison with Hokusai. aimpg follows moved lines from the first release after 0.12.0, so its output on these repos will not match the table above; use 0.12.0 or earlier to reproduce it. Moves of fewer than 5 long lines, and lines rewritten while being moved, still count as deleted. Per repo: [moved_code.csv](moved_code.csv).
+Every other number on this page uses the published rule, including the comparison with Hokusai. aimpg follows moved lines from 0.13.0 on, so its output on these repos will not match the table above; use 0.12.0 or earlier to reproduce it. Moves of fewer than 5 long lines, and lines rewritten while being moved, still count as deleted. Per repo: [moved_code.csv](moved_code.csv).
 
 ## What this does and does not say
 - **It says:** in these 60 projects, commits that carry an AI label hold up about as well over 30 days as the commits next to them.
