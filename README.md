@@ -19,6 +19,7 @@
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
 | Did changing CLAUDE.md or AGENTS.md change how long the AI's work lasts? | `uvx aimpg rules` | Git history only: no logs, no model |
 | In which folders is the AI's work redone most, and which commits lost the most? | `uvx aimpg where` | Git history only: no logs, no model |
+| What did my year of coding with AI look like? | `uvx aimpg year ~/code` | Git history only: no logs, no model |
 
 Everything runs on your machine. Nothing is uploaded.
 
@@ -38,7 +39,7 @@ uvx aimpg repo            # in any git repo: do AI-labelled commits last as long
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.13.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.14.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -166,7 +167,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.13.0   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.14.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -223,6 +224,29 @@ uvx aimpg where
 ```
 
 When one commit did a quarter or more of all the deleting, it is named and the repo's rate is shown with it set aside: a rewrite is not the same thing as work that keeps getting redone. A folder that stands out is where missing context is costing the most, and a folder-level `CLAUDE.md` or `AGENTS.md` is the cheap thing to try; `aimpg rules` then shows whether anything moved. Lines moved to another file are followed there and not counted as deleted. A folder with a few dozen commits is a small sample; the output says so.
+
+### 11. Your year of coding with AI (no logs needed)
+```bash
+uvx aimpg year ~/code --share
+```
+Give it a repo, or the folder your projects are in. It finds the commits you made this year and shows how many carry an AI tool's label month by month, how much of the code you added is still there, how often it was reworked, your longest streak and busiest day. `--share` writes a card with counts only: no repo names, commit messages, people or costs.
+
+This is part of what it prints for one open-source project, langfuse, with `--everyone` (1 January to 25 December 2026):
+
+```text
+  WITH AI   53% of the code commits carry an AI tool's label (3,145 of 5,989)
+            Claude 1,715, Cursor 1,409, Codex 15, Copilot 6
+
+    Jan  ░░░░░                            157   9% AI
+    Apr  █░░░░░                           192   24% AI
+    Jul  ████████░░░░░░░░░                574   49% AI
+    Oct  ██████████████░░░░░░░░░          782   60% AI
+    Dec  █████████████████████░░░░░░░░░ 1,035   69% AI
+
+  STILL STANDING   74% of the code lines added this year are still there (1,239,588 of 1,675,416)
+```
+
+"Still there" follows lines that were moved to another file. Late work has had less time to be deleted, so the figure flatters it. Commits are matched to you by the name and email git is set up with; add others with `--author`, or count the whole team with `--everyone`. In January it shows the year that just ended; `--year 2025` picks any year.
 
 ## Privacy
 
