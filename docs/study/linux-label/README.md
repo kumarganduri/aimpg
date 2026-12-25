@@ -1,25 +1,40 @@
-# Linux stopped asking developers to credit AI. What happened to the credits?
+# Linux dropped its AI label on commits. What happened to the credits?
 
 From January 2026 the Linux kernel's documentation asked for an `Assisted-by:` line on patches made with help from an AI tool.
 The Maintainers Summit agreed to drop the request on 8 October. [The documentation change](https://github.com/torvalds/linux/commit/1e035297)
 was committed on 14 October and reached the main branch on 21 October.
 
-**The same people, before and after.** 196 people credited AI at least once in the 30 days to 8 October, and wrote at least
-one more commit in the 30 days from 21 October.
+**All commits.** Counting every way of saying it, a label line or a plain sentence such as "An LLM was used to draft this fix":
 
-| | Month before | Month after |
+| Written in | Commits | Say AI helped | With a label line |
+|---|---|---|---|
+| September | 12,021 | 18% | 18% |
+| November | 12,466 | 5% | 2% |
+| 1 to 13 December | 4,304 | 7% | 2% |
+
+Sentences were rare before the change. By late November there were more of them than labels, but they replaced only part of what was lost.
+
+**Elsewhere it went up.** Across 462 other popular projects with at least 20 commits in both months, the average share of commits crediting
+AI rose from 16% in September to 20% in November (change +4.1 points, 95% interval +2.6 to +5.6). Those are the most-starred projects on
+GitHub, counted by label.
+
+**The same people, before and after.** Everyone who said AI helped at least once in the 30 days to 8 October, and wrote at least one
+more commit in the 30 days from 21 October:
+
+| | Labels only (`aimpg credits`) | Labels or sentences (`sentences.py`) |
 |---|---|---|
-| Share of their commits crediting AI | 51% | 8% |
+| People | 196 | 200 |
+| Said it in none of their later commits | 156 (80%) | 141 (70%) |
+| The same, at eight earlier dates | 30% to 49% | 31% to 49% |
+| Share of their commits saying it, before | 51% | 50% |
+| Share of their commits saying it, after | 8% | 13% |
 
-156 of the 196 (80%) credited AI in none of their later commits.
-
-**Is that unusual?** Yes. People don't credit AI every month, so some always drop out. The same test at 8 earlier dates gave
-30% to 49%, and the share of commits crediting AI moved by between -5 and +14 points. Here it moved by -44.
+The earlier dates matter: people don't mention AI every month, so some always drop out. This was well above all
+eight. It does not depend on a few busy people: without the 20 who committed most, the labels-only result is still 80%.
 
 **What this does not show**
 
-- It does not show that people stopped using AI, or that they are hiding it. It shows that they stopped writing the line.
-- About 29 of those who stopped still mentioned an AI tool somewhere in a later commit message, not always as something they used.
+- It does not show that people stopped using AI, or that they are hiding it. It shows that they stopped saying so in the commit.
 - The kernel still asks contributors to describe tool use in the cover letter. Cover letters are emails and mostly don't end up in
   git, so they are not counted here.
 - Commits are dated by when they were written. Some written in November were not merged by 25 December, and are missing.
@@ -34,5 +49,4 @@ git clone --bare --filter=tree:0 --single-branch --no-tags --shallow-since=2025-
 uvx aimpg credits linux.git --changed 2026-10-09..2026-10-21
 ```
 
-`facts.json` holds the numbers as measured on 25 December 2026. The figure of 29 was counted separately, by searching the later commit
-messages for AI words.
+`sentences.py` adds the plain sentences. `facts.json` and `sentences.json` hold the numbers as measured on 25 December 2026.

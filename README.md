@@ -256,7 +256,7 @@ uvx aimpg credits --changed 2026-10-09      # the day your AI policy, or a tool'
 ```
 It shows month by month what share of commits credit an AI tool. With `--changed` it follows the same people: those who credited AI in the 30 days before and kept committing. Some people always drop out, so it runs the same test at earlier dates to show what an ordinary month looks like in your repo.
 
-Linux is the clearest case so far. The kernel stopped asking for an `Assisted-by` line in October 2026:
+Linux is the clearest case so far. The kernel dropped its `Assisted-by` line in October 2026 (it still asks people to describe tool use in the cover email):
 
 ```text
   THE SAME PEOPLE, before and after 2026-10-09 to 2026-10-21
