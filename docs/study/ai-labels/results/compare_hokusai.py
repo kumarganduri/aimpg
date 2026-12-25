@@ -27,7 +27,7 @@ HOKUSAI = {
 
 
 def spearman(a: list[float], b: list[float]) -> float:
-    rank = lambda v: [sorted(v).index(x) for x in v]  # noqa: E731  (no ties in these lists)
+    rank = lambda v: [sorted(v).index(x) for x in v]
     ra, rb, n = rank(a), rank(b), len(a)
     return 1 - 6 * sum((x - y) ** 2 for x, y in zip(ra, rb)) / (n * (n * n - 1))
 
