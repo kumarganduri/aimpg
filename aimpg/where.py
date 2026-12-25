@@ -19,6 +19,7 @@ from collections import Counter
 from pathlib import Path
 
 from aimpg import durable, gitkept, labels
+from aimpg.gone import Moves, deletions
 from aimpg.repo import NotARepo, _day, _git
 
 DAY = 86400
@@ -40,7 +41,7 @@ def pieces(repo: str, since: float, now: float) -> list[dict]:
     msgs = labels.messages(repo, since)
     commits = sorted((c for c in gitkept.load_commits(repo, since, refs=["HEAD"], reflog=False) if c.sha in msgs), key=lambda c: c.ts)
     times = [c.ts for c in commits]
-    out = []
+    out, moves = [], Moves()
     for i, c in enumerate(commits):
         if c.ts > now - 30 * DAY:
             continue
@@ -51,19 +52,14 @@ def pieces(repo: str, since: float, now: float) -> list[dict]:
         added = {p: v for p, v in c.added.items() if v and not labels.NOT_CODE.search(p)}
         if not added:
             continue
-        gone: dict[str, set] = {p: set() for p in added}
+        gone: Counter = Counter()
         by: Counter = Counter()
-        for later in commits[i + 1:bisect.bisect_right(times, c.ts + 30 * DAY)]:
-            if later.ts <= c.ts:
-                continue
-            for p, lines in added.items():
-                new = (lines & later.removed.get(p, set())) - gone[p]
-                if new:
-                    gone[p] |= new
-                    by[later.sha] += len(new)
+        for later, path, _ in deletions(added, c.ts, commits[i + 1:bisect.bisect_right(times, c.ts + 30 * DAY)], 30 * DAY, moves):
+            gone[path] += 1
+            by[later.sha] += 1
         top = by.most_common(1)
         out.append({"sha": c.sha, "ts": c.ts, "tool": tool, "subject": c.subject,
-                    "files": {p: (len(v), len(gone[p])) for p, v in added.items()},
+                    "files": {p: (len(v), gone[p]) for p, v in added.items()},
                     "deleted_by": top[0][0] if top else None, "by": dict(by)})
     subjects = {c.sha: c.subject for c in commits}
     for piece in out:
@@ -235,8 +231,8 @@ def render(s: dict) -> str:
     if c:
         out += [f"  ONE COMMIT DID {c['share']:.0%} OF THE DELETING",
                 f"    {c['sha'][:8]}  {_short(c['subject'], 84)}",
-                f"    It deleted {c['lines']:,} lines from {c['commits']:,} AI-labelled commits. That is usually a rewrite, a removed feature or",
-                f"    moved files, not {c['commits']:,} separate mistakes. Setting it aside, AI-labelled commits were reworked {_rate(c['without'])}.", ""]
+                f"    It deleted {c['lines']:,} lines from {c['commits']:,} AI-labelled commits. That is usually a rewrite or a removed feature,",
+                f"    not {c['commits']:,} separate mistakes. Setting it aside, AI-labelled commits were reworked {_rate(c['without'])}.", ""]
     if s["worst"]:
         out += ["  AI-LABELLED COMMITS THAT LOST THE MOST LINES WITHIN 30 DAYS"]
         for w in s["worst"]:
@@ -252,7 +248,7 @@ def render(s: dict) -> str:
             "  - Work redone because the design changed is not the agent's doing, and no instruction prevents it.",
             "How to read this",
             "  - \"Reworked\" is not \"wrong\". Deleting lines can be normal iteration, and a young folder is reworked a lot.",
-            "  - Moving or renaming a file counts as deleting its lines, so a reorganised folder looks worse than it is.",
+            "  - Lines moved to another file are followed there, not counted as deleted. Moves of a few short lines are missed.",
             "  - A folder with a few dozen commits is a small sample: a gap of several points can be chance.",
             "  - Labels undercount AI use: unlabelled AI work sits in \"other\"." if others else
             "  - Every code commit here is AI-labelled, so there are no other commits to compare a folder with."]

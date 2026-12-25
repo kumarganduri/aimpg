@@ -18,6 +18,7 @@ import subprocess
 from dataclasses import asdict, dataclass
 
 from aimpg import durable, gitkept
+from aimpg.gone import Moves, deletions
 
 DAY = 86400
 TOOLS = ("claude", "copilot", "cursor", "codex", "gemini", "devin", "aider", "openhands", "jules", "windsurf", "cline", "opencode", "amp")
@@ -95,24 +96,18 @@ def messages(repo: str, since: float, ref: str = "HEAD") -> dict[str, tuple[str,
     return got
 
 
-def _gone(commit, later, windows: tuple[float, ...]) -> tuple[list[float], bool]:
+def _gone(commit, later, windows: tuple[float, ...], moves: Moves | None = None) -> tuple[list[float], bool]:
     """Share of the commit's meaningful added lines that later commits deleted within each window
     (seconds, ascending), and whether a fix-titled commit did some of the deleting in the longest."""
     added = {p: lines for p, lines in commit.added.items() if lines}
     total = sum(len(v) for v in added.values())
-    gone: list[set] = [set() for _ in windows]
+    gone = [0 for _ in windows]
     fixed = False
-    for c in later:
-        age = c.ts - commit.ts
-        if age <= 0 or age > windows[-1]:
-            continue
-        hit = {(path, line) for path, lines in added.items() for line in lines & c.removed.get(path, set())}
-        if hit:
-            fixed = fixed or bool(_FIX.match(c.subject))
-            for i, w in enumerate(windows):
-                if age <= w:
-                    gone[i] |= hit
-    return [len(g) / total if total else 0.0 for g in gone], fixed
+    for c, _, _ in deletions(added, commit.ts, later, windows[-1], moves):
+        fixed = fixed or bool(_FIX.match(c.subject))
+        for i, w in enumerate(windows):
+            gone[i] += c.ts - commit.ts <= w
+    return [g / total if total else 0.0 for g in gone], fixed
 
 
 def analyze(repo: str, since: float, now: float, ref: str = "HEAD") -> dict:
@@ -122,7 +117,7 @@ def analyze(repo: str, since: float, now: float, ref: str = "HEAD") -> dict:
     commits = sorted((c for c in gitkept.load_commits(repo, since, refs=[ref], reflog=False) if c.sha in msgs), key=lambda c: c.ts)
     times = [c.ts for c in commits]
     reverts = durable.reverted_shas(repo, since)
-    rows, skipped_bots = [], 0
+    rows, skipped_bots, moves = [], 0, Moves()
     for i, c in enumerate(commits):
         if c.ts > now - 30 * DAY:
             continue  # too new to judge
@@ -135,7 +130,7 @@ def analyze(repo: str, since: float, now: float, ref: str = "HEAD") -> dict:
         if added == 0:
             continue
         later = commits[i + 1:bisect.bisect_right(times, c.ts + 30 * DAY)]
-        (g14, g30), fixed = _gone(c, later, (14 * DAY, 30 * DAY))
+        (g14, g30), fixed = _gone(c, later, (14 * DAY, 30 * DAY), moves)
         rows.append(Row(c.sha, c.ts, tool, added, any(v and not NOT_CODE.search(p) for p, v in c.added.items()),
                         round(g14, 4), round(g30, 4), fixed, c.sha in reverts, bool(_FIX.match(c.subject))))
     subjects = [c.subject for c in commits]

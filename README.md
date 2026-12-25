@@ -218,11 +218,11 @@ uvx aimpg where
 
   ONE COMMIT DID 67% OF THE DELETING
     035166c9  remove the v1 engine
-    It deleted 3,464 lines from 27 AI-labelled commits. That is usually a rewrite, a removed feature or
-    moved files, not 27 separate mistakes. Setting it aside, AI-labelled commits were reworked 12.6% (11 of 87).
+    It deleted 3,464 lines from 27 AI-labelled commits. That is usually a rewrite or a removed feature,
+    not 27 separate mistakes. Setting it aside, AI-labelled commits were reworked 12.6% (11 of 87).
 ```
 
-When one commit did a quarter or more of all the deleting, it is named and the repo's rate is shown with it set aside: a rewrite is not the same thing as work that keeps getting redone. A folder that stands out is where missing context is costing the most, and a folder-level `CLAUDE.md` or `AGENTS.md` is the cheap thing to try; `aimpg rules` then shows whether anything moved. Moving or renaming files counts as deleting their lines, and a folder with a few dozen commits is a small sample; the output says so.
+When one commit did a quarter or more of all the deleting, it is named and the repo's rate is shown with it set aside: a rewrite is not the same thing as work that keeps getting redone. A folder that stands out is where missing context is costing the most, and a folder-level `CLAUDE.md` or `AGENTS.md` is the cheap thing to try; `aimpg rules` then shows whether anything moved. Lines moved to another file are followed there and not counted as deleted. A folder with a few dozen commits is a small sample; the output says so.
 
 ## Privacy
 
