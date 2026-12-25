@@ -85,6 +85,12 @@ def main(out: str, style_from: str | None = None) -> None:
 <p class="lede">In 60 popular open-source projects, commits that carry an AI coding tool's label were rewritten slightly less often
 than the commits next to them. The gap is about 7%, which the plan fixed in advance as too small to matter. The method was frozen
 before any of these projects was analyzed, and every number can be recomputed from the published data.</p>
+<p style="background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:6px;padding:12px 16px;margin-top:20px"><b>Correction, 25 December 2026:</b> after publishing, I found that my measure
+counted moved code as deleted. Renaming or splitting a file made its lines look reworked. I read all 60 projects again at the same commits,
+this time following moved lines to their new file. Both rates come down: AI-labelled 18.6% (was 23.7%), other 20.4% (was 25.2%). The
+conclusion is the same: about the same, 0.91 times as often (was 0.93). Single projects moved more, and six of the 60 changed direction, so
+treat the per-project numbers with care. The figures below are the ones first published.
+<a href="https://github.com/kumarganduri/aimpg/blob/main/docs/study/ai-labels/results/RESULTS.md">Details</a></p>
 <div class="facts">
 <div><b>60</b>open-source repos</div><div><b>{p['labelled']:,}</b>AI-labelled commits</div><div><b>{p['other']:,}</b>other commits</div><div><b>{p['ratio']:.2f}×</b>as often reworked</div>
 </div>
