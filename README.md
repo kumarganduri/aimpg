@@ -190,11 +190,11 @@ For a standard figure, `aimpg sci --json sci.json` reports your carbon intensity
 ```bash
 uvx aimpg repo
 ```
-Run it inside any git repo, or give a path. It finds the commits that carry an AI tool's label (a `Co-Authored-By: Claude` or `Assisted-by:` line, Claude Code's "Generated with" line, or an agent such as Copilot as the author) and compares them with the other commits of the same repo: how often later commits deleted 30% or more of the lines within 30 days, by size of commit, and how often a commit was reverted outright. Nothing is uploaded and no model is called; it reads git history only.
+Run it inside any git repo, or give a path. It finds the commits that carry an AI tool's label (a `Co-Authored-By: Claude` or `Assisted-by:` line, Claude Code's "Generated with" line, or an agent such as Copilot as the author) and compares them with the other commits of the same repo: how often later commits deleted 30% or more of the lines within 30 days, by size of commit, and how often a commit was reverted outright. Lines that a later commit moves to another file are followed there, not counted as deleted. Nothing is uploaded and no model is called; it reads git history only.
 
 Add `--share` for a card image of the result and a one-line post to go with it (counts and rates only; `--no-name` leaves the repo's name off).
 
-This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
+This is the comparison from the [field study of 60 popular open-source projects](docs/study/ai-labels/results/RESULTS.md) (AI-labelled commits were reworked 0.93 times as often as the rest: about the same; 0.91 when moved code is followed, as this command does), on your repo. One repo is a small sample, labels undercount AI use, and "reworked" is not "wrong"; the output says so.
 
 ### 9. See what happened when your instructions file changed (no logs needed)
 ```bash
@@ -216,9 +216,9 @@ uvx aimpg where
     api/            60.0% (12 of 20)        10.0% (1 of 10)         ◀ stands out
     core/           6.7% (2 of 30)          —
 
-  ONE COMMIT DID 67% OF THE DELETING
+  ONE COMMIT DID 68% OF THE DELETING
     035166c9  remove the v1 engine
-    It deleted 3,464 lines from 27 AI-labelled commits. That is usually a rewrite or a removed feature,
+    It deleted 3,476 lines from 27 AI-labelled commits. That is usually a rewrite or a removed feature,
     not 27 separate mistakes. Setting it aside, AI-labelled commits were reworked 12.6% (11 of 87).
 ```
 

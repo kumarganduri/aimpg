@@ -17,6 +17,7 @@ from aimpg import labels
 
 DAY = 86400
 MIN_EACH = 30  # fewer commits than this in either group: the rates are shown, the comparison is not
+# The study figures quoted below (18.6%, 0.91) are the ones with moved lines followed, the rule this command uses.
 STUDY_URL = "https://github.com/kumarganduri/aimpg/blob/main/docs/study/ai-labels/results/RESULTS.md"
 
 
@@ -88,7 +89,7 @@ def render(s: dict) -> str:
         out += ["", f"  REVERTED OUTRIGHT   {ai['reverted']:,} of {ai['commits']:,}", "",
                 "How to read this",
                 "  - \"Reworked\" is not \"wrong\". Deleting lines can be normal iteration.",
-                "  - For scale: across 60 popular open-source projects, 23.7% of AI-labelled commits were reworked within",
+                "  - For scale: across 60 popular open-source projects, 18.6% of AI-labelled commits were reworked within",
                 "    30 days. Rates differ a lot from repo to repo, so this is a rough yardstick, not a target.",
                 f"    {STUDY_URL}", *shallow]
         return "\n".join(out) + "\n"
@@ -117,7 +118,7 @@ def render(s: dict) -> str:
             "  - One repo is a small sample. A gap between the two rates can be chance, more so with few commits.",
             "  - Labels undercount AI use: unlabelled AI work sits in \"other\", which pulls the two rates together.",
             "  - \"Reworked\" is not \"wrong\". Deleting lines can be normal iteration.",
-            "  - For scale: across 60 popular open-source projects the figure was 0.93 times as often.",
+            "  - For scale: across 60 popular open-source projects the figure was 0.91 times as often.",
             f"    {STUDY_URL}", *shallow]
     return "\n".join(out) + "\n"
 
@@ -136,7 +137,7 @@ def card_parts(s: dict, name: bool = True) -> dict | None:
     if not other["commits"]:
         return {"title": title, "big": pct(ai), "label": "of AI-labelled commits were reworked within 30 days",
                 "rows": [("AI-labelled code commits (all of them)", f"{ai['commits']:,}"), ("Reverted outright", f"{ai['reverted']:,}"),
-                         ("Same rate across 60 open-source projects", "23.7%")],
+                         ("Same rate across 60 open-source projects", "18.6%")],
                 "note": "\"Reworked\": later commits deleted 30% or more of its lines. Not the same as wrong."}
     rows = [("AI-labelled code commits", f"{ai['commits']:,} ({ai['commits'] / total:.0%})"),
             ("AI-labelled, reworked within 30 days", pct(ai)), ("Other commits, reworked within 30 days", pct(other))]

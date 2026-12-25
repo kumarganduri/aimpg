@@ -189,6 +189,20 @@ This was checked for novu only, not for the other 14 shared repos. No number of 
 
 What this adds: a second team with a different unit, rule and detector reaches the same overall answer on shared repos. What it does not add: support for reading one repo's lean as a fact about that project. I have no tie to Hokusai, which sells a rework-prediction product; their method was not audited here.
 
+## If moved code is not counted as deleted (added 2026-12-25, not pre-registered)
+The study's rule counts a line as deleted when a later commit removes it from its file, even if that commit moves it to another file (a rename, a split file). That is a flaw in the measure: moved code is not reworked code. It was found after publication. All 60 repos were read again at the same commits, following moved lines to their new file and watching them there. A move means that, in one commit, two files share at least 5 lines of 20 or more characters deleted from one and added to the other. The old rule was run beside the new one and gave the stored value for all 171,021 commits.
+
+| | AI-labelled | Other | Ratio (95% interval) | Repos lower / higher / same |
+|---|---|---|---|---|
+| As published | 23.7% | 25.2% | 0.93 (0.88 to 0.98) | 33 / 18 / 9 |
+| Moved lines followed | 18.6% | 20.4% | 0.91 (0.86 to 0.96) | 35 / 17 / 8 |
+
+- **The statement does not change: "about the same".** Same direction in 35 of 60 repos (58%), still short of the 70% that "reworked less often" needed.
+- **The rates were too high.** In both groups, about a fifth of the commits counted as reworked no longer are.
+- **Single repos are less stable than the table above suggests.** 13 of 60 change side, and six go from one direction to the other: nicolargo/glances (1.84 to 0.34), HeyPuter/puter (1.29 to 0.46), jdx/mise (1.07 to 0.68), langgenius/dify (1.21 to 0.91), keycloak/keycloak (0.86 to 1.17) and pnpm/pnpm (0.89 to 1.31). electron/electron moves further out (1.74 to 2.51).
+
+Every other number on this page uses the published rule, including the comparison with Hokusai. aimpg follows moved lines from the first release after 0.12.0, so its output on these repos will not match the table above; use 0.12.0 or earlier to reproduce it. Moves of fewer than 5 long lines, and lines rewritten while being moved, still count as deleted. Per repo: [moved_code.csv](moved_code.csv).
+
 ## What this does and does not say
 - **It says:** in these 60 projects, commits that carry an AI label hold up about as well over 30 days as the commits next to them.
 - **It does not say AI-written code is as good as human-written code.** Labels are voluntary. Much AI-assisted work carries no label and sits in the "other" group.
@@ -200,6 +214,7 @@ What this adds: a second team with a different unit, rule and detector reaches t
 ## Deviations from the pre-registration
 - **Who did the hand check:** the pre-registration says the messages "are read"; they were read by Claude, not by a person.
 - **One extra check** (without openai/openai-python) was added after the hand check and is marked as not pre-registered.
+- **One check of the measure** (moved code) was added on 2026-12-25 and is marked as not pre-registered.
 - **One outside comparison** (with Hokusai's reports on 15 shared repos) was added on 2026-12-25 and is marked as not pre-registered. No number of the study changed.
 - Nothing else changed. The scripts that produced the numbers are the frozen ones.
 
@@ -211,6 +226,7 @@ What this adds: a second team with a different unit, rule and detector reaches t
 - [data.tar.gz](data.tar.gz): the commit rows of the 60 included repos (commit id, tool named, lines added, shares deleted, flags).
 - [handcheck.csv](handcheck.csv): the 200 commits read and the judgment on each.
 - [extras.py](extras.py): writes the two tables and the extra check.
+- [moved_code.py](moved_code.py), [moved_code.csv](moved_code.csv): the check of moved code added on 2026-12-25, and its result per repo.
 - [compare_hokusai.py](compare_hokusai.py): the outside comparison added on 2026-12-25, with the figures read from Hokusai's pages.
 
 To recompute:
