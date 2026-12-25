@@ -36,10 +36,10 @@ _LABEL = re.compile(
     re.I | re.M)
 # Credits the rule above cannot read: the session link Claude Code adds, Capy's bot as a co-author, tool names joined to
 # another word ("GitHub_Copilot:gpt-5"), and an "assisted by" line that names a model or just says "LLM", as Linux asked for.
-# The value must start with the model's name, so "Assisted-by: Bob" and "Assisted-by: smatch" stay out.
+# The value must start with the model's name, so "Assisted-by: Bob" and "Assisted-by: smatch" stay out, and so does a person called Ai.
 _SESSION = re.compile(r"^[ \t]*claude-session:[ \t]*https://claude\.ai/code/", re.I | re.M)
 _CAPY = re.compile(r"^[ \t]*co-authored-by:[^\n]*\bcapy-ai\[bot\]", re.I | re.M)
-_ASSISTED = re.compile(r"^[ \t]*(?:ai-)?assisted-by:[ \t]*(?:(github[ _-]?copilot)|(antigravity)|((?:an? )?(?:llm|ai)\b|(?:openai[:/ ])?(?:chat)?gpt"
+_ASSISTED = re.compile(r"^[ \t]*(?:ai-)?assisted-by:[ \t]*(?:(github[ _-]?copilot)|(antigravity)|((?:an? )?(?:llm\b|ai\b(?![^\n]*@))|(?:openai[:/ ])?(?:chat)?gpt"
                        r"|(?:deepseek|qwen|glm|kimi|grok|llama\.cpp|mistral)(?=[-:/ .\d\n]|$)))", re.I | re.M)
 _ADDRESS_TOOL = {"anthropic": "claude", "openai": "codex", "ampcode": "amp"}
 # The tool is the commit's author (an agent that commits under its own name)

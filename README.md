@@ -268,7 +268,7 @@ Linux is the clearest case so far. The kernel dropped its `Assisted-by` line in 
     change in share crediting AI                 -5 to +14 points  (this time -44 points)
 ```
 
-A credit is a line somebody, or their tool, wrote: fewer credits does not mean less AI. The report shows counts only and never names a person. [How this was measured](docs/study/linux-label/README.md).
+A credit is a line somebody, or their tool, wrote: fewer credits does not mean less AI. The report shows counts only and never names a person; `--share` writes a card with the totals, without the repo's name. [How this was measured](docs/study/linux-label/README.md).
 
 ## Privacy
 

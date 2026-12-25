@@ -50,6 +50,8 @@ LINES = "".join(f"value_number_{i} = compute_something({i})\n" for i in range(10
     ("fix: y\n\nAssisted-by: smatch:2.0 [static analysis]", "Ann", "a@x.io", None),  # a tool, but not an AI one
     ("fix: y\n\nAssisted-by: Aiden Smith <aiden@example.com>", "Ann", "a@x.io", None),
     ("fix: y\n\nAssisted-by: Glmer <g@example.com>", "Ann", "a@x.io", None),
+    ("fix: y\n\nAssisted-by: Ai Nguyen <ai@example.com>", "Ann", "a@x.io", None),  # a person called Ai
+    ("fix: y\n\nAssisted-by: AI", "Ann", "a@x.io", "other AI"),
     ("docs: explain the Claude-Session: https://claude.ai/code/ line", "Ann", "a@x.io", None),
 ])
 def test_a_label_is_a_co_author_or_generated_line_or_an_agent_author(message, author, email, tool):

@@ -62,7 +62,7 @@ def test_months_tools_and_people(repo):
 
 def test_the_report_names_nobody(repo, capsys, tmp_path):
     out = tmp_path / "c.json"
-    args = type("A", (), {"path": repo, "changed": "2026-11-16", "days": 365, "json": out})
+    args = type("A", (), {"path": repo, "changed": "2026-11-16", "days": 365, "json": out, "share": None})
     assert credits.main(args, NOW) == 0
     text = capsys.readouterr().out
     assert "10 of 12 (83%)" in text and "100% before" in text and "An ordinary month here (8 earlier dates" in text
@@ -84,7 +84,7 @@ def test_dates(capsys, repo):
     assert b - a == 12 * DAY and credits.parse_change("2026-10-09") == (a, a)
     for bad, says in (("9 October", "Can't read the date"), ("2026-10-21..2026-10-09", "Can't read the date"),
                       ("2027-03-01", "in the future"), ("2025-06-01", "too far back")):
-        args = type("A", (), {"path": repo, "changed": bad, "days": 365, "json": None})
+        args = type("A", (), {"path": repo, "changed": bad, "days": 365, "json": None, "share": None})
         assert credits.main(args, NOW) == 1
         assert says in capsys.readouterr().out
 
@@ -96,3 +96,20 @@ def test_empty_period_and_not_a_repo(tmp_path, capsys):
     (tmp_path / "plain").mkdir()
     assert main(["credits", str(tmp_path / "plain")]) == 1
     assert "Can't read git history" in capsys.readouterr().out
+
+
+def test_share_card_has_totals_only(repo, tmp_path, capsys, monkeypatch):
+    from aimpg import card
+
+    monkeypatch.setattr(card, "to_png", lambda svg: None)  # no browser needed here
+    out = tmp_path / "cards" / "mine"
+    args = type("A", (), {"path": repo, "changed": "2026-11-16", "days": 365, "json": None, "share": out})
+    assert credits.main(args, NOW) == 0
+    text = out.with_suffix(".svg").read_text()
+    assert "100% to 17% of the same people" in text and "uvx aimpg credits" in text
+    assert "example.com" not in text and "p1" not in text and str(repo) not in text
+    assert "Share card:" in capsys.readouterr().out
+
+
+def test_small_and_nearly_full_shares_are_not_rounded_away():
+    assert [credits._small(x) for x in (0, 0.0002, 0.004, 0.07, 0.996, 1)] == ["0%", "0.1%", "0.4%", "7%", "99%", "100%"]

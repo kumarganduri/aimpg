@@ -158,6 +158,50 @@ def _points(e: list[dict]) -> str:
     return f"{min(d):+.0f} to {max(d):+.0f} points" if len(d) > 1 else f"{d[0]:+.0f} points"
 
 
+def card_svg(s: dict) -> str:
+    """The share card: one bar per month and two totals. No repo name, no people, no commit messages."""
+    from aimpg.card import H, W
+
+    months = list(s["months"].items())[-12:]
+    shares = [a / n for _, (n, a) in months]
+    top = max(shares) or 1
+    bars = ""
+    for i, ((month, _), share) in enumerate(zip(months, shares)):
+        x, h = 72 + i * 88.9, 190 * share / top
+        bars += (f'<rect x="{x:.1f}" y="{510 - max(h, 2):.1f}" width="66" height="{max(h, 2):.1f}" rx="4" fill="{"#f0ad3a" if h else "#3b6b65"}"/>'
+                 f'<text x="{x + 33:.1f}" y="{500 - h:.1f}" class="m" text-anchor="middle">{_small(share)}</text>'
+                 f'<text x="{x + 33:.1f}" y="538" class="m" text-anchor="middle">{MONTHS[int(month[5:]) - 1]}</text>')
+    c, last = s.get("change"), ""
+    if c and c["people"] >= MIN_PEOPLE:  # only with enough people to compare
+        last = f"after a rule change on {_day(c['start'])}: {_pct(c['share_before'])} to {_pct(c['share_after'])} of the same people's commits"
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+<style>
+.bg{{fill:#10292a}} .m{{font:500 18px "IBM Plex Mono",Menlo,monospace;fill:#9fb9b2}}
+.eyebrow{{font:600 22px "IBM Plex Mono",Menlo,monospace;fill:#f0ad3a;letter-spacing:3px}}
+.big{{font:800 120px "Archivo","Helvetica Neue",Arial,sans-serif;fill:#ffffff}}
+.biglabel{{font:500 28px "IBM Plex Sans",Helvetica,Arial,sans-serif;fill:#e2ece8}}
+.foot{{font:500 20px "IBM Plex Mono",Menlo,monospace;fill:#9fb9b2}}
+</style>
+<rect class="bg" width="{W}" height="{H}"/>
+<rect x="0" y="0" width="{W}" height="8" fill="#f0ad3a"/>
+<text x="72" y="72" class="eyebrow">WHO SAYS AI HELPED?</text>
+<text x="66" y="188" class="big">{_small(s["credited"] / s["commits"])}</text>
+<text x="72" y="234" class="biglabel">of our commits say an AI tool helped ({s["credited"]:,} of {s["commits"]:,})</text>
+<text x="72" y="270" class="foot">{last}</text>
+{bars}
+<text x="72" y="596" class="foot">from git history, share of commits per month</text>
+<text x="1128" y="596" class="foot" text-anchor="end">see yours: uvx aimpg credits</text>
+</svg>
+'''
+
+
+def _small(share: float) -> str:
+    """7%, 0.4%, 0%: a small share is not rounded away to nothing, and 99.8% is not rounded up to all."""
+    if 0 < share < 0.01:
+        return f"{max(share, 0.001):.1%}"
+    return "99%" if 0.99 < share < 1 else f"{share:.0%}"
+
+
 def parse_change(text: str) -> tuple[float, float]:
     """"2026-10-09", or "2026-10-09..2026-10-21" for a change that took a while to land."""
     a, _, b = text.partition("..")
@@ -173,6 +217,8 @@ def add_parser(sub) -> None:
     p.add_argument("--changed", metavar="DATE", default=None,
                    help="the day a rule or setting changed (2026-10-09, or 2026-10-09..2026-10-21): compare the same people before and after")
     p.add_argument("--days", type=int, default=365, help="how far back to read (default 365)")
+    p.add_argument("--share", type=Path, nargs="?", const=Path("aimpg-credits.svg"), default=None, metavar="FILE",
+                   help="also write a share card (SVG, plus PNG where possible): totals only, no repo name or people")
     p.add_argument("--json", type=Path, default=None, help="also write the numbers as JSON")
 
 
@@ -200,4 +246,16 @@ def main(args, now: float | None = None) -> int:
     print(render(s), end="")
     if args.json:
         args.json.write_text(json.dumps(s, indent=1))
+    if args.share and s["commits"]:
+        from aimpg import card
+
+        svg = args.share.with_suffix(".svg")
+        svg.parent.mkdir(parents=True, exist_ok=True)
+        svg.write_text(card_svg(s))
+        try:
+            png = card.to_png(svg)
+        except Exception as exc:  # the card itself is written; a renderer problem must not hide it
+            print(f"(Couldn't render the PNG: {exc}; the SVG is still written.)")
+            png = None
+        print(f"Share card: {png or svg} (totals only: no repo name, people or commit messages)")
     return 0
