@@ -19,6 +19,7 @@
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
 | Did changing CLAUDE.md or AGENTS.md change how long the AI's work lasts? | `uvx aimpg rules` | Git history only: no logs, no model |
 | In which folders is the AI's work redone most, and which commits lost the most? | `uvx aimpg where` | Git history only: no logs, no model |
+| How much of this repo's work says AI helped, and did a rule change alter that? | `uvx aimpg credits` | Git history only: no logs, no model |
 | What did my year of coding with AI look like? | `uvx aimpg year ~/code` | Git history only: no logs, no model |
 
 Everything runs on your machine. Nothing is uploaded.
@@ -39,7 +40,7 @@ uvx aimpg repo            # in any git repo: do AI-labelled commits last as long
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.14.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.15.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -167,7 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.14.0   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.15.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -247,6 +248,27 @@ This is part of what it prints for one open-source project, langfuse, with `--ev
 ```
 
 "Still there" follows lines that were moved to another file. Late work has had less time to be deleted, so the figure flatters it. Commits are matched to you by the name and email git is set up with; add others with `--author`, or count the whole team with `--everyone`. In January it shows the year that just ended; `--year 2025` picks any year.
+
+### 12. See who says AI helped, and what a rule change did (no logs needed)
+```bash
+uvx aimpg credits
+uvx aimpg credits --changed 2026-10-09      # the day your AI policy, or a tool's default setting, changed
+```
+It shows month by month what share of commits credit an AI tool. With `--changed` it follows the same people: those who credited AI in the 30 days before and kept committing. Some people always drop out, so it runs the same test at earlier dates to show what an ordinary month looks like in your repo.
+
+Linux is the clearest case so far. The kernel stopped asking for an `Assisted-by` line in October 2026:
+
+```text
+  THE SAME PEOPLE, before and after 2026-10-09 to 2026-10-21
+  196 credited AI in the 30 days before and kept committing.
+    credited AI in none of their later commits   156 of 196 (80%)
+    share of their commits crediting AI          51% before, 8% after
+  An ordinary month here (8 earlier dates, same test):
+    credited AI in none of their later commits   30% to 49%
+    change in share crediting AI                 -5 to +14 points  (this time -44 points)
+```
+
+A credit is a line somebody, or their tool, wrote: fewer credits does not mean less AI. The report shows counts only and never names a person. [How this was measured](docs/study/linux-label/README.md).
 
 ## Privacy
 
