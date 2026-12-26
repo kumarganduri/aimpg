@@ -339,7 +339,7 @@ def evidence(ws: list[Window], version: str) -> str:
 
 
 def add_parser(sub) -> None:
-    p = sub.add_parser("limits", help="how much work 1% of your Codex or Claude plan limit buys, and whether that changed")
+    p = sub.add_parser("limits", help="how much work 1%% of your Codex or Claude plan limit buys, and whether that changed")
     p.add_argument("--days", type=int, default=90, help="how far back to look (default 90)")
     p.add_argument("--logs", type=Path, default=DEFAULT_ROOT, help="Claude Code projects dir")
     p.add_argument("--codex-logs", type=Path, default=None, help="Codex sessions dir (default ~/.codex/sessions)")
