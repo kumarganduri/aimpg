@@ -21,7 +21,8 @@ from aimpg import durable, gitkept
 from aimpg.gone import Moves, deletions
 
 DAY = 86400
-TOOLS = ("claude", "copilot", "cursor", "codex", "gemini", "devin", "aider", "openhands", "jules", "windsurf", "cline", "opencode", "amp")
+TOOLS = ("claude", "copilot", "cursor", "codex", "gemini", "devin", "aider", "openhands", "jules", "windsurf", "cline", "opencode", "amp",
+         "capy", "antigravity", "other AI")
 _NAMES = r"claude|copilot|cursor(?: ?agent)?|codex|gemini|devin|aider|openhands|jules|windsurf|cline|opencode|amp"
 # A co-author, "assisted by" or "generated with" line that names a tool, or a co-author line with a tool's own address.
 # The address must be the one the tool signs with: "someone@openai.com" or "openai-sdks[bot]" is a person or a
@@ -33,6 +34,13 @@ _LABEL = re.compile(
     r"|^[ \t]*co-authored-by:[^\n]*<(?:noreply@(anthropic)\.com|cursoragent@(cursor)\.com|(?:codex|noreply)@(openai)\.com"
     r"|amp@(ampcode)\.com|aider@(aider)\.chat|(openhands)@all-hands\.dev|(?:\d+\+)?(devin)-ai-integration\[bot\]@users\.noreply\.github\.com)>",
     re.I | re.M)
+# Credits the rule above cannot read: the session link Claude Code adds, Capy's bot as a co-author, tool names joined to
+# another word ("GitHub_Copilot:gpt-5"), and an "assisted by" line that names a model or just says "LLM", as Linux asked for.
+# The value must start with the model's name, so "Assisted-by: Bob" and "Assisted-by: smatch" stay out, and so does a person called Ai.
+_SESSION = re.compile(r"^[ \t]*claude-session:[ \t]*https://claude\.ai/code/", re.I | re.M)
+_CAPY = re.compile(r"^[ \t]*co-authored-by:[^\n]*\bcapy-ai\[bot\]", re.I | re.M)
+_ASSISTED = re.compile(r"^[ \t]*(?:ai-)?assisted-by:[ \t]*(?:(github[ _-]?copilot)|(antigravity)|((?:an? )?(?:llm\b|ai\b(?![^\n]*@))|(?:openai[:/ ])?(?:chat)?gpt"
+                       r"|(?:deepseek|qwen|glm|kimi|grok|llama\.cpp|mistral)(?=[-:/ .\d\n]|$)))", re.I | re.M)
 _ADDRESS_TOOL = {"anthropic": "claude", "openai": "codex", "ampcode": "amp"}
 # The tool is the commit's author (an agent that commits under its own name)
 _AGENT_AUTHOR = re.compile(r"copilot-swe-agent|\bcopilot\[bot\]|devin-ai-integration|claude\[bot\]|claude-code\[bot\]|cursor\[bot\]|cursoragent"
@@ -56,10 +64,19 @@ def ai_tool(message: str, author: str = "", email: str = "") -> str | None:
         return next(tool for key, tool in _AGENT_TOOL if key in who.lower())
     m = _LABEL.search(message or "")
     if not m:
-        return None
+        return _less_common(message or "")
     found = next(g for g in m.groups() if g).lower()
     found = _ADDRESS_TOOL.get(found, found)
     return "cursor" if found.startswith("cursor") else found
+
+
+def _less_common(message: str) -> str | None:
+    if _SESSION.search(message):
+        return "claude"
+    if _CAPY.search(message):
+        return "capy"
+    m = _ASSISTED.search(message)
+    return None if not m else "copilot" if m[1] else "antigravity" if m[2] else "other AI"
 
 
 def is_other_bot(author: str, email: str) -> bool:

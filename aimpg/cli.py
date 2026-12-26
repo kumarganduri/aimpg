@@ -8,6 +8,7 @@
     repo      in any git repo: do commits labelled as AI-written last as long as the rest? (no logs needed)
     rules     in any git repo: did changing CLAUDE.md / AGENTS.md change how long AI-labelled commits last?
     where     in any git repo: which folders have AI-labelled commits reworked most, and which commits lost the most?
+    credits   in any git repo: how many commits say AI helped, and did a rule change alter that?
     year      your year of coding with AI: one repo or a folder of repos, with a card to share
 """
 
@@ -138,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     hook = sub.add_parser("hook")  # called by Claude Code
     hook.add_argument("event", choices=("post-commit",))
 
+    from aimpg import credits as credits_mod
     from aimpg import repo as repo_mod
     from aimpg import rules as rules_mod
     from aimpg import where as where_mod
@@ -146,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     repo_mod.add_parser(sub)
     rules_mod.add_parser(sub)
     where_mod.add_parser(sub)
+    credits_mod.add_parser(sub)
     year_mod.add_parser(sub)
     replay_cli.add_parser(sub)
     verify_mod.add_parser(sub)
@@ -162,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
         return rules_mod.main(args)
     if args.command == "where":
         return where_mod.main(args)
+    if args.command == "credits":
+        return credits_mod.main(args)
     if args.command == "year":
         return year_mod.main(args)
     if args.command == "replay":
