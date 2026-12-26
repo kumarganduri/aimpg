@@ -2,6 +2,7 @@
 
   your AI usage (reads the Claude Code, Codex or Cursor usage on this machine)
     report    what your AI coding cost, how much of it lasted, and what would have saved the most
+    price     what each file and function cost to write, and what the code you threw away cost
     limits    how much work 1% of your Codex or Claude plan limit buys, and whether that changed
     live      a status line and a cost note after each commit, inside Claude Code (install / uninstall)
 
@@ -208,11 +209,13 @@ def _main(argv: list[str] | None = None) -> int:
 
     from aimpg import credits as credits_mod
     from aimpg import limits as limits_mod
+    from aimpg import price as price_mod
     from aimpg import repo as repo_mod
     from aimpg import rules as rules_mod
     from aimpg import where as where_mod
     from aimpg import year as year_mod
 
+    price_mod.add_parser(sub)
     limits_mod.add_parser(sub)
     repo_mod.add_parser(sub)
     rules_mod.add_parser(sub)
@@ -229,6 +232,8 @@ def _main(argv: list[str] | None = None) -> int:
     sub.metavar = "COMMAND"
     sub._choices_actions.clear()  # the grouped list above is the list; argparse would print a second one
     args = parser.parse_args(argv)
+    if args.command == "price":
+        return price_mod.main(args)
     if args.command == "limits":
         return limits_mod.main(args)
     if args.command == "repo":
