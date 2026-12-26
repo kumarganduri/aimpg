@@ -283,8 +283,8 @@ aimpg limits
 ```
 ```
   CODEX, weekly limit  (codex, plus plan)
-    02 Dec to 08 Dec     $4.10  ████████████████████  $3.98 to $4.23, from 34 points and 512 calls
-    16 Dec to 22 Dec     $2.02  ██████████            $1.98 to $2.07, from 48 points and 495 calls
+    02 Dec to 08 Dec     $4.10  ████████████████████  $3.98 to $4.22, from 34 points and 512 calls
+    16 Dec to 22 Dec     $2.02  ██████████            $1.98 to $2.06, from 48 points and 495 calls
 
     1% bought 51% less work than in the window from 02 Dec to 08 Dec, on a similar mix of models.
 ```
