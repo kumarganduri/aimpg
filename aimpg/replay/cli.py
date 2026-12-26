@@ -163,6 +163,9 @@ def _select(repo: Path, args) -> int:
     (out.with_name("selected.manifest.json")).write_text(json.dumps(
         select.manifest(args.cutoff, any_author, checked, good, not_checked), indent=1))
     print(f"\n{len(good)} replayable commits saved to {out}")
+    if not good:
+        print("A commit can be replayed when it changes both code and tests, and its tests fail without the code. To find some:\n"
+              f"  look further back with --days {args.days * 2}, count everyone's commits with --any-author, or try a repo with more tests.")
     return 0 if good else 1
 
 

@@ -80,7 +80,7 @@ WHAT WOULD HAVE SAVED THE MOST (measured on your logs; upper bounds that overlap
 uv tool install aimpg && aimpg live install     # shows the change, asks y/N, keeps a backup
 ```
 ```
-⚡ task $1.96 · usual $2.05 · ctx 160k (92% from before your last commit) · 5h 63%
+⚡ task $1.96 · usual $2.05 · ctx 160k (92% from before your last commit) · 5h 63% · week 41%
 ```
 After the agent commits, one line for you only (never sent to the model): *"that commit cost $2.40 over 31 AI requests."* Undo with `aimpg live uninstall`.
 

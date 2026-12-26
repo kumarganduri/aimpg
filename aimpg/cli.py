@@ -1,16 +1,31 @@
-"""aimpg: energy receipts for AI coding.
+"""aimpg: miles per gallon for AI coding. It reads what is on your machine; nothing is uploaded unless a command says so.
 
-    report    the fuel receipt for your Claude Code usage, with measured tips
+  your AI usage (reads the Claude Code, Codex or Cursor usage on this machine)
+    report    what your AI coding cost, how much of it lasted, and what would have saved the most
     limits    how much work 1% of your Codex or Claude plan limit buys, and whether that changed
-    pr        AI energy + cost of the current branch's commits (markdown; --post to the PR)
-    export    one CSV row per AI-assisted commit, for teams and sustainability reports
-    replay    compare agent setups and models on your own past commits
-    live      install/uninstall the live status line + post-commit note in Claude Code
-    repo      in any git repo: do commits labelled as AI-written last as long as the rest? (no logs needed)
-    rules     in any git repo: did changing CLAUDE.md / AGENTS.md change how long AI-labelled commits last?
-    where     in any git repo: which folders have AI-labelled commits reworked most, and which commits lost the most?
-    credits   in any git repo: how many commits say AI helped, and did a rule change alter that?
-    year      your year of coding with AI: one repo or a folder of repos, with a card to share
+    live      a status line and a cost note after each commit, inside Claude Code (install / uninstall)
+
+  any git repo (reads git history only)
+    repo      do commits labelled as AI-written last as long as the rest?
+    where     which folders have AI-labelled commits reworked most, and which commits lost the most?
+    rules     did changing CLAUDE.md / AGENTS.md change how long AI-labelled commits last?
+    credits   how many commits say AI helped, and did a rule change alter that?
+    year      your year of coding with AI, with a card to share
+
+  test a setup on your own past commits (paid runs ask first)
+    replay    compare models and agent setups; start with: replay select .
+    verify    check an efficiency claim
+    defaults  turn that evidence into the repo's default Claude Code model
+    submit    share a verify record on the public scoreboard
+
+  teams and reports
+    pr        AI cost and energy of this branch's commits, as a pull request comment
+    notes     share your AI cost per commit with your team, as git notes
+    team      team numbers from those notes (used by the GitHub Action)
+    export    one CSV row per AI-assisted commit
+    sci       carbon intensity in the GSF SCI for AI format
+
+  Options for one command: aimpg COMMAND --help
 """
 
 from __future__ import annotations
@@ -210,7 +225,8 @@ def _main(argv: list[str] | None = None) -> int:
     from aimpg.replay import study_cli
 
     study_cli.add_parser(sub)
-    sub.metavar = "{" + ",".join(a.dest for a in sub._choices_actions) + "}"  # the public commands only
+    sub.metavar = "COMMAND"
+    sub._choices_actions.clear()  # the grouped list above is the list; argparse would print a second one
     args = parser.parse_args(argv)
     if args.command == "limits":
         return limits_mod.main(args)
@@ -293,7 +309,7 @@ def _main(argv: list[str] | None = None) -> int:
               "  Just looking?         aimpg report --demo   (a sample receipt from made-up data)\n"
               "  No logs, but a repo?  aimpg repo   or   aimpg year ~/code   (they read git history only)\n"
               f"  No logs yet?          see what each model costs per solved task on real commits: {REPORT_URL}")
-        return 0
+        return 0 if args.command == "report" else 1  # nothing was exported, noted or measured: a script should notice
     for path in args.cursor_usage:
         if not path.expanduser().is_file():
             print(f"Cursor export not found: {path}")
