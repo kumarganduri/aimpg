@@ -183,3 +183,107 @@ def test_outside_a_repo_and_in_an_empty_one(tmp_path, repo, capsys):
     assert main(["price", str(repo.path)]) == 1 and "no commits yet" in capsys.readouterr().out
     (tmp_path / "plain").mkdir()
     assert main(["price", str(tmp_path / "plain")]) == 1
+
+
+# ---- each of these once gave a confident wrong number
+
+def test_an_open_branch_amended_or_rebased_is_not_thrown_away(repo):
+    repo.commit({"README.md": "a project with a readme line\n"}, "start", T)
+    repo.git("switch", "-qc", "feature")
+    repo.commit({"a.py": lines("a", 10)}, "one", T + 60)
+    pay(repo, 99.0)
+    repo.git("commit", "-q", "--amend", "-m", "a better title", when=T + 90)  # the paid commit is now only in the reflog
+    repo.git("switch", "-q", "main")
+    s = price.summarize(str(repo.path))
+    assert s["gone"] == 0 and s["not_merged"] == pytest.approx(99.0)
+
+
+def test_what_a_branch_rewrote_itself_is_thrown_away_while_the_branch_exists(repo):
+    repo.commit({"README.md": "a project with a readme line\n"}, "start", T)
+    repo.git("switch", "-qc", "feature")
+    repo.commit({"a.py": lines("a", 10)}, "one", T + 60)
+    pay(repo, 50.0)
+    repo.commit({"a.py": lines("better", 10)}, "again", T + 90)
+    pay(repo, 5.0)
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--squash", "feature")
+    repo.git("commit", "-qm", "feature (#1)", when=T + 120)
+    s = price.summarize(str(repo.path))
+    assert s["gone"] == pytest.approx(50.0) and s["standing"] == pytest.approx(5.0) and s["not_merged"] == 0
+
+
+def test_a_formatter_does_not_throw_code_away(repo):
+    repo.commit({"a.js": "".join(f'const value{i} = compute("{i}");\n' for i in range(20))}, "a", T)
+    pay(repo, 100.0)
+    repo.commit({"a.js": "".join(f"  const value{i} = compute('{i}')\n" for i in range(20))}, "prettier", T + 60)
+    s = price.summarize(str(repo.path))
+    assert s["gone"] == 0 and s["standing"] == pytest.approx(100.0)
+
+
+def test_small_renamed_files_are_followed(repo):
+    repo.commit({f"old{i}.css": f".c{i} {{\n  top: {i}px;\n  left: {i}px;\n}}\n" for i in range(10)}, "small files", T)
+    pay(repo, 10.0)
+    for i in range(10):
+        repo.git("mv", f"old{i}.css", f"new{i}.css")
+    repo.git("commit", "-qm", "rename", when=T + 60)
+    s = price.summarize(str(repo.path))
+    assert s["gone"] == 0 and s["standing"] == pytest.approx(10.0)
+
+
+def test_links_and_odd_line_ends_are_not_thrown_away(repo):
+    (repo.path / "link.py").symlink_to("a_place_that_does_not_exist.py")
+    repo.commit({"a.py": lines("a", 5) + "text = 'one\u2028two and a bit more'\n"}, "a", T)
+    pay(repo, 6.0)
+    s = price.summarize(str(repo.path))
+    assert s["gone"] == 0 and by_file(s) == {"a.py": 6.0}
+
+
+def test_a_licence_header_does_not_hide_a_deleted_file(repo):
+    header = "".join(f"# line {i} of a licence that is in every file\n" for i in range(12))
+    repo.commit({f"keep{i}.py": header + lines(f"k{i}", 3) for i in range(4)}, "others", T)
+    repo.commit({"gone.py": header + lines("g", 12)}, "one more", T + 60)
+    pay(repo, 24.0)
+    repo.remove("gone.py", "drop it", T + 120)
+    assert price.summarize(str(repo.path))["gone"] == pytest.approx(24.0)
+
+
+def test_a_class_is_not_called_a_function(repo):
+    source = "export class Cart {\n" + "".join(f"  field{i} = compute({i});\n" for i in range(18)) + "}\n\nexport function small() {\n  return compute(1);\n}\n"
+    repo.commit({"cart.ts": source}, "cart", T)
+    pay(repo, 21.0)
+    assert price.summarize(str(repo.path))["dearest"]["lines"] == 3
+
+
+def test_the_same_commit_in_two_copies_counts_once_and_in_full(repo):
+    repo.commit({"a.py": lines("a", 10)}, "a", T)
+    sha = pay(repo, 40.0)
+    data = ledger.load()
+    data["/elsewhere|" + sha] = {"sha": sha, "repo": "/elsewhere", "usd": 1.0, "ts": T}
+    ledger.LEDGER.write_text(json.dumps(data))
+    assert price.summarize(str(repo.path))["usd"] == pytest.approx(40.0)
+
+
+def test_commits_git_no_longer_has_are_mentioned(repo, capsys):
+    repo.commit({"a.py": lines("a", 10)}, "a", T)
+    pay(repo, 1.0)
+    data = ledger.load()
+    top = repo.git("rev-parse", "--show-toplevel").strip()
+    data["x"] = {"sha": "f" * 40, "repo": top, "usd": 7.5, "ts": T}
+    ledger.LEDGER.write_text(json.dumps(data))
+    assert main(["price", str(repo.path)]) == 0
+    assert "$7.50          (1 commit git no longer has)" in capsys.readouterr().out
+
+
+def test_one_folder(repo):
+    repo.commit({"api/a.py": lines("a", 10), "web/b.py": lines("b", 30)}, "both", T)
+    pay(repo, 8.0)
+    s = price.summarize(str(repo.path), under="api/")
+    assert by_file(s) == {"api/a.py": 2.0} and s["usd"] == pytest.approx(2.0)
+
+
+def test_prose_and_type_names_are_not_functions():
+    for line in ("    This function computes the total", "class of bugs that we saw", "the type of thing we want", "def"):
+        assert price._NAMED.match(line) is None, line
+    for line, name in (("pub(crate) fn run<T>(x: T) {", "run"), ("impl<T> Stack<T> {", "Stack"), ("type Server struct {", "Server"), ("const pick = <T,>(x: T) => {", "pick")):
+        m = price._NAMED.match(line)
+        assert m and (m["name"] or m["name2"]) == name, line
