@@ -71,6 +71,43 @@ def test_squashed_work_is_still_found(repo):
     assert by_file(price.summarize(str(repo.path))) == {"a.py": 3.0}
 
 
+def test_work_not_merged_yet_is_not_thrown_away(repo):
+    repo.commit({"README.md": "a project with a readme line\n"}, "start", T)
+    repo.git("switch", "-qc", "feature")
+    repo.commit({"a.py": lines("a", 10)}, "one", T + 60)
+    pay(repo, 3.0)
+    repo.git("switch", "-q", "main")
+    s = price.summarize(str(repo.path))
+    assert s["not_merged"] == pytest.approx(3.0) and s["gone"] == 0 and s["standing"] == 0
+
+
+def test_squashed_then_deleted_is_thrown_away_even_if_the_branch_is_still_there(repo):
+    repo.commit({"README.md": "a project with a readme line\n"}, "start", T)
+    repo.git("switch", "-qc", "feature")
+    repo.commit({"a.py": lines("a", 10)}, "one", T + 60)
+    pay(repo, 3.0)
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--squash", "feature")
+    repo.git("commit", "-qm", "feature (#1)", when=T + 120)
+    repo.remove("a.py", "drop it", T + 180)
+    s = price.summarize(str(repo.path))
+    assert s["gone"] == pytest.approx(3.0) and s["not_merged"] == 0
+
+
+def test_the_money_always_adds_up(repo):
+    repo.commit({"a.py": lines("a", 9), "b.py": lines("b", 7)}, "one", T)
+    pay(repo, 1.7)
+    repo.remove("b.py", "two", T + 60)
+    pay(repo, 0.4)  # added no lines
+    repo.git("switch", "-qc", "later")
+    repo.commit({"c.py": lines("c", 11)}, "three", T + 120)
+    pay(repo, 2.3)
+    repo.git("switch", "-q", "main")
+    s = price.summarize(str(repo.path))
+    assert s["standing"] + s["gone"] + s["not_merged"] + s["no_lines"] == pytest.approx(s["usd"]) == pytest.approx(4.4)
+    assert s["no_lines"] == pytest.approx(0.4) and s["not_merged"] == pytest.approx(2.3)
+
+
 def test_a_line_written_twice_was_paid_for_twice(repo):
     repo.commit({"a.py": lines("a", 10)}, "first", T)
     pay(repo, 1.0)

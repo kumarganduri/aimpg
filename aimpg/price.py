@@ -60,19 +60,27 @@ def _key(line: str) -> str | None:
     return line if len(line) >= gitkept._MIN_LINE else None
 
 
-def work(repo: str, costs: dict[str, dict]) -> list[dict]:
-    """One entry per commit with a recorded cost: its price per line and the lines it added, per file."""
+def work(repo: str, costs: dict[str, dict]) -> tuple[list[dict], dict[str, set[str]]]:
+    """(one entry per commit with a recorded cost: its price per line and the lines it added, per file; and for each file,
+    every line that was ever added to it on the way to the latest commit)."""
+    landed: dict[str, set[str]] = defaultdict(set)
     if not costs:
-        return []
+        return [], landed
     since = min(c["ts"] for c in costs.values()) - 86400
+    on_head = set(_git(repo, "rev-list", f"--since={int(since)}", "HEAD").split())
+    on_branch = set(_git(repo, "rev-list", f"--since={int(since)}", "--branches", "--remotes").split()) - on_head
     out = []
     for c in gitkept.load_commits(repo, since):
+        if c.sha in on_head:
+            for p, lines in c.added.items():
+                landed[p] |= lines
         if c.sha not in costs:
             continue
         added = {p: lines for p, lines in c.added.items() if lines and not GENERATED.search(p)}
         n = sum(map(len, added.values()))
-        out.append({"sha": c.sha, "ts": c.ts, "subject": c.subject, "usd": costs[c.sha]["usd"], "lines": n, "per_line": costs[c.sha]["usd"] / n if n else 0.0, "added": added})
-    return sorted({w["sha"]: w for w in out}.values(), key=lambda w: w["ts"])
+        out.append({"sha": c.sha, "ts": c.ts, "subject": c.subject, "usd": costs[c.sha]["usd"], "lines": n, "per_line": costs[c.sha]["usd"] / n if n else 0.0, "added": added,
+                    "waiting": c.sha in on_branch})
+    return sorted({w["sha"]: w for w in out}.values(), key=lambda w: w["ts"]), landed
 
 
 def summarize(repo: str, costs: dict[str, dict] | None = None) -> dict:
@@ -80,7 +88,7 @@ def summarize(repo: str, costs: dict[str, dict] | None = None) -> dict:
     if not _git(top, "rev-list", "-n", "1", "--all"):
         raise NotARepo("this repo has no commits yet")
     known = {r["sha"]: r for r in (ledger.load() if costs is None else costs).values() if r.get("usd")}
-    done = work(top, known)
+    done, landed = work(top, known)
     here = head_lines(top)
     today = {p: {k for line in lines if (k := _key(line))} for p, lines in here.items()}
     where: dict[str, set[str]] = defaultdict(set)
@@ -92,12 +100,12 @@ def summarize(repo: str, costs: dict[str, dict] | None = None) -> dict:
     gone_file: Counter = Counter()
     gone_lines: Counter = Counter()
     gone_commit: list[dict] = []
-    standing = gone = no_lines = 0.0
+    standing = gone = waiting = no_lines = 0.0
     for w in done:
         if not w["lines"]:
             no_lines += w["usd"]
             continue
-        lost = 0
+        lost = elsewhere = 0
         for path, lines in w["added"].items():
             stay = lines & today.get(path, set())
             for line in stay:
@@ -109,10 +117,15 @@ def summarize(repo: str, costs: dict[str, dict] | None = None) -> dict:
                 for line in there:
                     paid[to][line] += w["per_line"]
                 left -= there
+            if w["waiting"]:  # on another branch: a line that never reached this one is not merged, not thrown away
+                never = left - landed.get(path, set())
+                waiting += len(never) * w["per_line"]
+                elsewhere += len(never)
+                left -= never
             lost += len(left)
             gone_file[path] += len(left) * w["per_line"]
             gone_lines[path] += len(left)
-        standing += (w["lines"] - lost) * w["per_line"]
+        standing += (w["lines"] - lost - elsewhere) * w["per_line"]
         gone += lost * w["per_line"]
         gone_commit.append({"sha": w["sha"], "day": _day(w["ts"]), "subject": w["subject"], "usd": w["usd"], "gone_usd": lost * w["per_line"], "gone_share": lost / w["lines"]})
     files = []
@@ -124,7 +137,7 @@ def summarize(repo: str, costs: dict[str, dict] | None = None) -> dict:
     dearest = max((q for f in files if not labels.NOT_CODE.search(f["file"]) for q in parts(here[f["file"]], paid[f["file"]])
                    if not q["name"].startswith("(")), key=lambda q: q["usd"], default=None)
     return {"dearest": dearest and {k: dearest[k] for k in ("lines", "usd")}, "repo": Path(top).name, "commits": len(done), "usd": sum(w["usd"] for w in done), "from": min((w["ts"] for w in done), default=None),
-            "standing": standing, "gone": gone, "no_lines": no_lines, "files": sorted(files, key=lambda f: -f["usd"]),
+            "standing": standing, "gone": gone, "not_merged": waiting, "no_lines": no_lines, "files": sorted(files, key=lambda f: -f["usd"]),
             "gone_files": [{"file": p, "usd": v, "lines": gone_lines[p], "deleted": p not in here} for p, v in gone_file.most_common() if v > 0],
             "gone_commits": sorted(gone_commit, key=lambda c: -c["gone_usd"]), "_paid": paid, "_here": here}
 
@@ -182,6 +195,8 @@ def render(s: dict, limit: int = TOP) -> str:
     out += [f"  {s['commits']:,} commits with a recorded cost since {_day(s['from'])}: {_usd(s['usd'])}"]
     if spent:
         out += [f"    still in the code   {_usd(s['standing']):>10}   {s['standing'] / spent:4.0%}", f"    thrown away         {_usd(s['gone']):>10}   {s['gone'] / spent:4.0%}"]
+    if s["not_merged"] >= 0.005:
+        out += [f"    on other branches   {_usd(s['not_merged']):>10}          (not merged here)"]
     if s["no_lines"]:
         out += [f"    added no lines      {_usd(s['no_lines']):>10}"]
     if s["dearest"]:
