@@ -75,7 +75,7 @@ def test_git_notes_are_not_counted_as_commits(tmp_path):
 def test_help_lists_each_command_once(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])
-    first = [line.split()[0] for line in capsys.readouterr().out.splitlines() if line.startswith("    ")]
+    first = [line.split()[0] for line in capsys.readouterr().out.splitlines() if line.startswith("  ") and line[2] != " " and not line.startswith(("  -", "  COMMAND"))]  # the same on every Python version
     assert len(first) == len(set(first)) == 17 and "limits" in first
 
 
