@@ -8,8 +8,10 @@ readings the agent was given, and the tokens it used between them, priced at API
     Claude Code   gives readings only to its status line; `aimpg live install` saves them from then on
 
 What it cannot see is use on another machine or in a chat app that shares the limit. A rise during a long break is
-such use and is left out, with the work around it. The rest is a range, because readings may be rounded to a whole
-percent, and a change is only called when the two ranges do not touch.
+such use and is left out, with the work around it. Use at the same time looks exactly like a smaller plan, so the output
+says what was measured (work on this machine per 1%), never that a provider changed anything. The range covers rounding.
+A difference is only called when it is large (CLEAR), the ranges do not touch, and the models and the share of cached
+tokens were similar.
 
 Nothing is uploaded.
 """
@@ -26,14 +28,17 @@ from pathlib import Path
 from aimpg import codex_logs, live
 from aimpg.cost import usage_cost
 from aimpg.logs import DEFAULT_ROOT, iter_log_files, parse_logs, parse_ts
-from aimpg.model import Request
+from aimpg.model import Usage
 
 DAY = 86400
 BREAK = 1800  # no reading for this long, and the limit still moved by AWAY or more: it was used somewhere else
 AWAY = 2.0
 MIN_POINTS = 5.0  # fewer percentage points than this: rounding is too large a part of it to give a figure
 EARLY_RESET = 5.0  # a fall of this much that stays is a reset before its time; a smaller or passing one is an old reading
-SAME_MIX = 0.25  # two windows are compared only if at most this share of the work moved to other models
+STAYS = 10  # ... for at least this many readings: an idle session can repeat an old number several times
+SAME_MIX = 0.10  # two windows are compared only if at most this share of the work moved to other models
+SAME_CACHE = 0.10  # ... and the share of input read from cache differs by no more than this (providers may weigh it differently)
+CLEAR = 1 / 3  # a smaller difference than this can come from a normal amount of use elsewhere, so it is not called
 UNPRICED = 0.10  # more calls than this on models without a known price: no figure
 ROWS = 8
 
@@ -56,6 +61,14 @@ class Reading:
     resets: float
 
 
+@dataclass(frozen=True)
+class Call:
+    ts: float
+    model: str
+    usage: Usage
+    limit: str | None = None  # the limit it counted toward; None: every limit of that agent (Claude Code)
+
+
 @dataclass
 class Window:
     agent: str
@@ -74,6 +87,10 @@ class Window:
     unpriced: int = 0
     models: Counter = field(default_factory=Counter)
     whole: bool = True  # every reading was a whole percent
+    mixed: bool = False  # another window of the same limit ran at the same time: two accounts, and no way to tell their work apart
+    rolling: bool = False  # the reset time kept moving: old use drops out all the time, so a rise is not the whole of what was used
+    read_in: int = 0  # input tokens, and those of them read from cache
+    cached: int = 0
 
     @property
     def error(self) -> float:
@@ -82,7 +99,7 @@ class Window:
 
     @property
     def measured(self) -> bool:
-        return self.points >= MIN_POINTS and self.points > self.error and self.usd > 0 and self.unpriced <= UNPRICED * self.calls
+        return not self.mixed and not self.rolling and self.points >= MIN_POINTS and self.points > self.error and self.usd > 0 and self.unpriced <= UNPRICED * self.calls
 
     @property
     def per_point(self) -> float:
@@ -103,38 +120,53 @@ def _number(x) -> float | None:
     return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) < 1e12 else None
 
 
-def codex_readings(files: Iterable[Path]) -> Iterator[Reading]:
+def codex(files: Iterable[Path]) -> tuple[list[Reading], list[Call]]:
+    """The limit readings in Codex's logs, and each call with the limit its own log row names. A call without one (work
+    paid for with an API key) counts toward no limit. A forked session repeats its parent's rows: each counts once."""
+    readings: dict[Reading, None] = {}
+    calls: dict[Call, None] = {}
     for path in files:
+        model = ""
         try:
             fh = open(path, "rb")
         except OSError:
             continue
         with fh:
             for line in fh:
-                if b'"rate_limits"' not in line:
+                if b'"token_count"' not in line and b'"turn_context"' not in line:
                     continue
                 try:
                     row = json.loads(line)
                     ts, payload = parse_ts(row.get("timestamp")), row["payload"]
-                    limits = payload.get("rate_limits")
-                except (ValueError, KeyError, TypeError, AttributeError):
-                    continue
-                if payload.get("type") != "token_count" or ts is None or not isinstance(limits, dict):
-                    continue
-                for slot in ("primary", "secondary"):
-                    w = limits.get(slot)
-                    if not isinstance(w, dict):
+                    if row.get("type") == "turn_context":
+                        model = str(payload.get("model") or model)
                         continue
-                    used, minutes, resets = (_number(w.get(k)) for k in ("used_percent", "window_minutes", "resets_at"))
-                    if used is not None and minutes and resets:
-                        yield Reading(ts, "Codex", f"{limits.get('limit_id') or 'codex'}, {limits.get('plan_type') or 'unknown'} plan", int(minutes), used, resets)
+                    if payload.get("type") != "token_count" or ts is None:
+                        continue
+                    limits = payload.get("rate_limits")
+                    limits = limits if isinstance(limits, dict) else {}
+                    slots = [w for w in (limits.get("primary"), limits.get("secondary")) if isinstance(w, dict)]
+                    limit = f"{limits.get('limit_id') or 'codex'}, {limits.get('plan_type') or 'unknown'} plan" if slots else ""
+                    for w in slots:
+                        used, minutes, resets = (_number(w.get(k)) for k in ("used_percent", "window_minutes", "resets_at"))
+                        if used is not None and minutes and resets:
+                            readings[Reading(ts, "Codex", limit, int(minutes), used, resets)] = None
+                    usage = (payload.get("info") or {}).get("last_token_usage")
+                    if usage and limit:
+                        tokens = {k: codex_logs._tokens(usage, k) for k in ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")}
+                        cached, written = tokens["cached_input_tokens"], tokens["cache_write_input_tokens"]
+                        calls[Call(ts, model or "codex-unknown", Usage(fresh_in=max(0, tokens["input_tokens"] - cached - written), cache_write=written,
+                                                                       cache_read=cached, output=tokens["output_tokens"]), limit)] = None
+                except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+                    continue
+    return list(readings), list(calls)
 
 
 def claude_readings() -> Iterator[Reading]:
     """The readings `aimpg live` has saved from Claude Code's status line."""
     minutes = {"five_hour": 300, "seven_day": 10080}
     try:
-        lines = live.limits_path().read_text().splitlines()
+        lines = live.limits_path().read_text(errors="replace").splitlines()
     except OSError:
         return
     for line in lines:
@@ -142,7 +174,7 @@ def claude_readings() -> Iterator[Reading]:
             row = json.loads(line)
             ts, used, resets = (_number(row.get(k)) for k in ("ts", "used", "resets"))
             span = minutes.get(row.get("window"))
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, TypeError):
             continue
         if ts is not None and used is not None and resets and span:
             yield Reading(ts, "Claude Code", "all models", span, used, resets)
@@ -151,40 +183,51 @@ def claude_readings() -> Iterator[Reading]:
 # ---------------------------------------------------------------- working it out
 
 def _split(readings: list[Reading]) -> list[list[Reading]]:
-    """One limit's readings, oldest first, cut at each reset. Readings below what the window had already reached are
-    old ones from another session and are dropped, unless the fall is large and stays: then the limit was reset early."""
+    """One limit's readings, oldest first, as one list per window. A window is known by its reset time, so two accounts on the
+    same plan, and old readings an idle session repeats, land in their own window. Within a window the percentage only
+    rises: a lower one is an old reading and is dropped, unless the fall is large and stays, which is a reset before time."""
     out: list[list[Reading]] = []
+    waiting: list[list[Reading]] = []  # per window: the low readings since its last high one, which may turn out to be a reset
     slack = max(900.0, readings[0].minutes * 60 * 0.01) if readings else 0.0
-    for i, r in enumerate(readings):
-        if not out or r.resets > out[-1][-1].resets + slack:
+    for r in readings:
+        at = next((i for i in range(len(out) - 1, -1, -1) if abs(out[i][-1].resets - r.resets) <= slack), None)
+        if at is None:
             out.append([r])
-            continue
-        if r.resets < out[-1][-1].resets - slack:
-            continue  # an old reading of the window before
-        top = out[-1][-1].used
-        if r.used >= top:
-            out[-1].append(r)
-        elif r.used <= top - EARLY_RESET and i + 1 < len(readings) and readings[i + 1].used <= top - EARLY_RESET:
-            out.append([r])
+            waiting.append([])
+        elif r.used >= out[at][-1].used - 1e-6:
+            out[at].append(r)
+            waiting[at] = []
+        elif r.used <= out[at][-1].used - EARLY_RESET:
+            waiting[at].append(r)
+            if len(waiting[at]) >= STAYS:
+                rising: list[Reading] = []
+                for low in waiting[at]:
+                    if not rising or low.used >= rising[-1].used:
+                        rising.append(low)
+                out.append(rising)
+                waiting.append([])
+                waiting[at] = []
     return out
 
 
-def windows(readings: Iterable[Reading], requests: dict[str, list[Request]]) -> list[Window]:
-    """Every limit window with at least two readings, and the work done between its readings."""
+def windows(readings: Iterable[Reading], calls: dict[str, list[Call]]) -> list[Window]:
+    """Every limit window with at least two readings, and the work done between its first reading and its last rise."""
     groups: dict[tuple, list[Reading]] = {}
     for r in readings:
         groups.setdefault((r.agent, r.limit, r.minutes), []).append(r)
-    calls: dict[str, list[tuple[float, str, float | None]]] = {}
-    for agent, reqs in requests.items():
-        seen = {(q.ts, q.model, q.usage): q for q in reqs}  # a forked Codex session repeats its parent's calls
-        calls[agent] = sorted((q.ts, q.model, usage_cost(q.usage, q.model)) for q in seen.values() if q.usage.ctx_len or q.usage.output)
+    priced = {agent: [(c, usage_cost(c.usage, c.model)) for c in sorted(set(cs), key=lambda c: c.ts)] for agent, cs in calls.items()}
     out = []
     for (agent, limit, minutes), rs in groups.items():
+        mine = []
         for part in _split(sorted(set(rs), key=lambda r: (r.ts, r.used))):
+            end = next((b.ts for a, b in zip(part[-2::-1], part[:0:-1]) if b.used > a.used + 1e-6), part[-1].ts)
+            part = [r for r in part if r.ts <= end]
             if len(part) < 2:
                 continue
-            w = Window(agent, limit, minutes, part[0].ts, part[-1].ts, part[-1].resets, part[0].used, part[-1].used,
-                       whole=all(float(r.used).is_integer() for r in part))
+            w = Window(agent, limit, minutes, part[0].ts, end, part[-1].resets, part[0].used, part[-1].used,
+                       whole=all(abs(r.used - round(r.used)) < 1e-6 for r in part))
+            used = [r for r in part if r.used > 0]  # an unused limit's reset time moves until the first use
+            w.rolling = bool(used) and used[-1].resets - used[0].resets > 2 * max(900.0, minutes * 60 * 0.01)
             skipped = []
             for a, b in zip(part, part[1:]):
                 if b.ts - a.ts > BREAK and b.used - a.used >= AWAY:
@@ -193,15 +236,23 @@ def windows(readings: Iterable[Reading], requests: dict[str, list[Request]]) -> 
                     skipped.append((a.ts, b.ts))
                 else:
                     w.points += b.used - a.used
-            for ts, model, usd in calls.get(agent, ()):
-                if w.start < ts <= w.end and not any(a < ts <= b for a, b in skipped):
+            for c, usd in priced.get(agent, ()):
+                if w.start < c.ts <= w.end and c.limit in (None, limit) and not any(a < c.ts <= b for a, b in skipped):
                     w.calls += 1
+                    w.read_in += c.usage.ctx_len
+                    w.cached += c.usage.cache_read
                     if usd is None:
                         w.unpriced += 1
                     else:
                         w.usd += usd
-                        w.models[model] += usd
-            out.append(w)
+                        w.models[c.model] += usd
+            mine.append(w)
+        moved = [w for w in mine if w.points or w.away]
+        for i, a in enumerate(moved):
+            for b in moved[i + 1:]:
+                if min(a.end, b.end) - max(a.start, b.start) > BREAK:
+                    a.mixed = b.mixed = True
+        out += mine
     return sorted(out, key=lambda w: w.start)
 
 
@@ -210,16 +261,22 @@ def _mix_moved(a: Window, b: Window) -> float:
     return sum(abs(a.models[m] / a.usd - b.models[m] / b.usd) for m in a.models.keys() | b.models.keys()) / 2
 
 
+def _alike(a: Window, b: Window) -> bool:
+    return _mix_moved(a, b) <= SAME_MIX and abs(a.cached / max(1, a.read_in) - b.cached / max(1, b.read_in)) <= SAME_CACHE
+
+
 def compare(ws: list[Window]) -> dict | None:
-    """The latest measured window against the most recent earlier one with a similar mix of models."""
+    """The latest measured window against the most recent earlier one with similar work."""
     good = [w for w in ws if w.measured]
     if len(good) < 2:
         return None
     now = good[-1]
-    then = next((w for w in reversed(good[:-1]) if _mix_moved(w, now) <= SAME_MIX), None)
+    then = next((w for w in reversed(good[:-1]) if _alike(w, now)), None)
     if then is None:
         return {"now": now, "then": None, "change": None, "clear": False}
-    return {"now": now, "then": then, "change": now.per_point / then.per_point - 1, "clear": now.high < then.low or now.low > then.high}
+    times = max(now.per_point / then.per_point, then.per_point / now.per_point)
+    return {"now": now, "then": then, "change": now.per_point / then.per_point - 1,
+            "clear": times >= 1 / (1 - CLEAR) - 1e-9 and (now.high < then.low or now.low > then.high)}
 
 
 # ---------------------------------------------------------------- showing it
@@ -240,6 +297,10 @@ def _usd(x: float) -> str:
 
 
 def _why_not(w: Window) -> str:
+    if w.mixed:
+        return "two accounts seem to have been in use at once, so their work can't be told apart"
+    if w.rolling:
+        return "this limit rolls instead of resetting, so its percentage can't be added up"
     if w.unpriced > UNPRICED * w.calls:
         return "a model without a known price was used"
     if w.usd <= 0:
@@ -261,11 +322,16 @@ def _verdict(c: dict | None) -> list[str]:
     if c is None:
         return ["Not enough to compare yet: that takes two windows with at least 5 points of use each."]
     if c["then"] is None:
-        return ["The models used changed too much between windows to compare them fairly."]
-    then = f"in the window from {_when(c['then'])}"
+        return ["The work differed too much between windows (models, or how much was read from cache) to compare them fairly."]
+    then = _when(c["then"])
     if not c["clear"]:
-        return [f"No clear change: the two ranges overlap (compared with {then[3:]})."]
-    return [f"1% bought {abs(c['change']):.0%} {'less' if c['change'] < 0 else 'more'} work than {then}, on a similar mix of models."]
+        return [f"No clear change from {then}. Differences under a third are not called: a little use elsewhere can cause them."]
+    if c["change"] < 0:
+        return [f"1% of the limit went with {-c['change']:.0%} less work on this machine than in {then}, on similar work.",
+                "Either you also used the plan somewhere else (another computer, a chat app), or 1% buys less than it did.",
+                "If this machine was the only place you used it, the second is the likelier one."]
+    return [f"1% of the limit went with {c['change']:.0%} more work on this machine than in {then}, on similar work.",
+            "Either you used the plan less elsewhere, or 1% buys more than it did."]
 
 
 def groups(ws: list[Window]) -> list[list[Window]]:
@@ -298,9 +364,8 @@ def render(ws: list[Window]) -> str:
             out += [f"    {agent}, from {day}: {what}", f"      {url}"]
         out += [""]
     out += ["How to read this",
-            "  - Less work per 1% does not prove the plan was cut. Use aimpg can't see (another computer, the chat app) looks the same.",
             "  - List prices are a stand-in for how providers weigh models against a limit. They may weigh them differently.",
-            "  - The range covers rounding of the percentages, nothing else."]
+            "  - The range covers rounding of the percentages, nothing else. Use elsewhere is not in it."]
     return "\n".join(out) + "\n"
 
 
@@ -354,15 +419,12 @@ def main(args, now: float | None = None) -> int:
         print("--days must be at least 1.")
         return 1
     since = now - args.days * DAY
-    files = list(codex_logs.iter_files(args.codex_logs))
-    readings = [r for r in [*codex_readings(files), *claude_readings()] if r.ts >= since]
-    agents = {r.agent for r in readings}
-    requests = {}
-    if "Codex" in agents:
-        requests["Codex"] = codex_logs.parse_codex(files).requests
-    if "Claude Code" in agents:
-        requests["Claude Code"] = parse_logs(iter_log_files(args.logs)).requests
-    ws = windows(readings, requests)
+    readings, codex_calls = codex(codex_logs.iter_files(args.codex_logs))
+    calls = {"Codex": codex_calls}
+    if claude := list(claude_readings()):
+        readings += claude
+        calls["Claude Code"] = [Call(q.ts, q.model, q.usage) for q in parse_logs(iter_log_files(args.logs)).requests]
+    ws = windows([r for r in readings if r.ts >= since], calls)
     if not groups(ws):
         print(NOTHING.format(days=args.days), end="")
         return 0

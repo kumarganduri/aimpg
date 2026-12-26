@@ -58,6 +58,13 @@ def test_year_uses_the_clock_of_whoever_committed(tmp_path, monkeypatch, zone):
     assert s["night"] == 0 and s["busiest"]["day"] == "2026-03-10"
 
 
+def test_the_year_is_the_authors_too(tmp_path):
+    git(tmp_path, "init", "-qb", "main")
+    commit(tmp_path, "a.py", "2025-12-31T20:00:00-0500")  # already 2026 in most of the world
+    assert year.read_repo(str(tmp_path), year._start(2026), year._start(2027), [], everyone=True) == []
+    assert len(year.read_repo(str(tmp_path), year._start(2025), year._start(2026), [], everyone=True)) == 1
+
+
 def test_git_notes_are_not_counted_as_commits(tmp_path):
     git(tmp_path, "init", "-qb", "main")
     commit(tmp_path, "a.py", "2026-03-10T12:00:00+0000")

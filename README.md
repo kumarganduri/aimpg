@@ -286,9 +286,11 @@ aimpg limits
     02 Dec to 08 Dec     $4.10  ████████████████████  $3.98 to $4.22, from 34 points and 512 calls
     16 Dec to 22 Dec     $2.02  ██████████            $1.98 to $2.06, from 48 points and 495 calls
 
-    1% bought 51% less work than in the window from 02 Dec to 08 Dec, on a similar mix of models.
+    1% of the limit went with 51% less work on this machine than in 02 Dec to 08 Dec, on similar work.
+    Either you also used the plan somewhere else (another computer, a chat app), or 1% buys less than it did.
+    If this machine was the only place you used it, the second is the likelier one.
 ```
-*(Illustration, not real data.)* A subscription shows a percentage but not what a percent is worth, so "my plan got smaller" and "I used more" look the same. This divides the work done on your machine, at API list prices, by how far the limit moved. It gives a range, compares only windows with a similar mix of models, and calls a change only when the ranges don't touch.
+*(Illustration, not real data.)* A subscription shows a percentage but not what a percent is worth, so "my plan got smaller" and "I used more" look the same. This divides the work done on your machine, at API list prices, by how far the limit moved. It compares only windows with similar work (models, and how much was read from cache) and stays quiet about differences under a third, because a little use elsewhere can cause those.
 
 Codex logs a reading with every call, so past weeks work at once. Claude Code shows its percentages only to the status line, so they are saved from the day you run `aimpg live install`. `--evidence` writes a table to paste into a bug report, with no prompts, paths or repo names.
 

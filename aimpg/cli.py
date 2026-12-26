@@ -122,7 +122,9 @@ def main(argv: list[str] | None = None) -> int:
     if os.environ.get("AIMPG_DEBUG"):  # show the traceback
         return _main(argv)
     try:
-        return _main(argv)
+        code = _main(argv)
+        sys.stdout.flush()  # here, so that a closed pipe is noticed inside the try
+        return code
     except BrokenPipeError:  # `aimpg repo | head`
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0

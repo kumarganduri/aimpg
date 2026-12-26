@@ -120,7 +120,8 @@ def _cut_off(repo: str) -> set[str]:
 
 
 def read_repo(repo: str, start: float, end: float, authors: list[str], everyone: bool = False) -> list[dict]:
-    """One row per commit you made on the repo's main branch in [start, end)."""
+    """One row per commit you made on the repo's main branch in the year from `start` to `end`, on the author's clock."""
+    year, start, end = datetime.fromtimestamp(start).year, start - 2 * DAY, end + 2 * DAY  # clocks differ by up to 26 hours
     ref, _ = gitkept.default_ref(repo)
     msgs = labels.messages(repo, start, ref)
     is_mine = _is_mine(repo, authors)
@@ -135,7 +136,9 @@ def read_repo(repo: str, start: float, end: float, authors: list[str], everyone:
     commits = sorted((c for c in commits if c.sha in msgs), key=lambda c: c.ts)
     cut = _cut_off(repo)
     inside = {c.sha for c in commits if c.sha in tools and start <= c.ts < end and c.sha not in cut}
-    lines, offsets = _sweep(commits, inside), _offsets(repo, start, ref)
+    offsets = _offsets(repo, start, ref)
+    inside = {c.sha for c in commits if c.sha in inside and _local({"ts": c.ts, "offset": offsets.get(c.sha)}).year == year}
+    lines = _sweep(commits, inside)
     return [{"repo": Path(repo).name, "sha": c.sha, "ts": c.ts, "offset": offsets.get(c.sha), "tool": tools[c.sha], "subject": c.subject, **lines[c.sha]} for c in commits if c.sha in inside]
 
 
