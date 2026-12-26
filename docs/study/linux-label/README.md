@@ -14,20 +14,20 @@ was committed on 14 October and reached the main branch on 21 October.
 
 Sentences were rare before the change. By late November there were more of them than labels, but they replaced only part of what was lost.
 
-**Elsewhere it went up.** Across 462 other popular projects with at least 20 commits in both months, the average share of commits crediting
+**Elsewhere it went up.** Across 463 other popular projects with at least 20 commits in both months, the average share of commits crediting
 AI rose from 16% in September to 20% in November (change +4.1 points, 95% interval +2.6 to +5.6). Those are the most-starred projects on
-GitHub, counted by label.
+GitHub, counted by credit line: the ones `aimpg credits` recognises, plus a list of rarer ones checked by hand.
 
 **The same people, before and after.** Everyone who said AI helped at least once in the 30 days to 8 October, and wrote at least one
 more commit in the 30 days from 21 October:
 
 | | Labels only (`aimpg credits`) | Labels or sentences (`sentences.py`) |
 |---|---|---|
-| People | 196 | 200 |
-| Said it in none of their later commits | 156 (80%) | 141 (70%) |
-| The same, at eight earlier dates | 30% to 49% | 31% to 49% |
-| Share of their commits saying it, before | 51% | 50% |
-| Share of their commits saying it, after | 8% | 13% |
+| People | 197 | 201 |
+| Said it in none of their later commits | 157 (80%) | 142 (71%) |
+| The same, at eight earlier dates | 29% to 48% | 30% to 48% |
+| Share of their commits saying it, before | 52% | 50% |
+| Share of their commits saying it, after | 8% | 12% |
 
 The earlier dates matter: people don't mention AI every month, so some always drop out. This was well above all
 eight. It does not depend on a few busy people: without the 20 who committed most, the labels-only result is still 80%.
@@ -40,7 +40,7 @@ eight. It does not depend on a few busy people: without the 20 who committed mos
 - Commits are dated by when they were written. Some written in November were not merged by 25 December, and are missing.
 - It is one project, and one month after the change.
 
-**Whole year.** 6,877 of the 101,376 commits written in 2026 and merged by 25 December credit AI, from 1,004 people.
+**Whole year.** 6,989 of the 101,386 commits written in 2026 and merged by 25 December credit AI, from 1,035 people.
 
 **Reproduce it**
 
@@ -49,4 +49,4 @@ git clone --bare --filter=tree:0 --single-branch --no-tags --shallow-since=2025-
 uvx aimpg credits linux.git --changed 2026-10-09..2026-10-21
 ```
 
-`sentences.py` adds the plain sentences. `facts.json` and `sentences.json` hold the numbers as measured on 25 December 2026.
+`sentences.py` adds the plain sentences. `facts.json` and `sentences.json` hold the numbers, from the history as of 25 December 2026, counted with aimpg 0.15.1.

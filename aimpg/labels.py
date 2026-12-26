@@ -22,7 +22,7 @@ from aimpg.gone import Moves, deletions
 
 DAY = 86400
 TOOLS = ("claude", "copilot", "cursor", "codex", "gemini", "devin", "aider", "openhands", "jules", "windsurf", "cline", "opencode", "amp",
-         "capy", "antigravity", "other AI")
+         "capy", "antigravity", "warp", "junie", "droid", "other AI")
 _NAMES = r"claude|copilot|cursor(?: ?agent)?|codex|gemini|devin|aider|openhands|jules|windsurf|cline|opencode|amp"
 # A co-author, "assisted by" or "generated with" line that names a tool, or a co-author line with a tool's own address.
 # The address must be the one the tool signs with: "someone@openai.com" or "openai-sdks[bot]" is a person or a
@@ -41,6 +41,18 @@ _SESSION = re.compile(r"^[ \t]*claude-session:[ \t]*https://claude\.ai/code/", r
 _CAPY = re.compile(r"^[ \t]*co-authored-by:[^\n]*\bcapy-ai\[bot\]", re.I | re.M)
 _ASSISTED = re.compile(r"^[ \t]*(?:ai-)?assisted-by:[ \t]*(?:(github[ _-]?copilot)|(antigravity)|((?:an? )?(?:llm\b|ai\b(?![^\n]*@))|(?:openai[:/ ])?(?:chat)?gpt"
                        r"|(?:deepseek|qwen|glm|kimi|grok|llama\.cpp|mistral)(?=[-:/ .\d\n]|$)))", re.I | re.M)
+# Agents that sign as a co-author with their own address or bot account. People are called Junie and Warp too, so the address decides.
+_AGENTS = re.compile(r"^[ \t]*co-authored-by:[^\n<]*(?:<(?:(?:oz-)?agent@(warp)\.dev|(junie)@(?:jetbrains\.com|air\.dev)"
+                     r"|(?:\d+\+)?(?:(warp)-(?:agent(?:-staging)?|for-oss)|factory-(droid))\[bot\]@users\.noreply\.github\.com"
+                     r"|(github@multica\.ai|open-swe@users\.noreply\.github\.com|[^>\n]*(?:sisyphus-dev-ai|sisyphuslabs|oh-my-opencode)[^>\n]*))>)",
+                     re.I | re.M)
+# "Generated-by: Claude Code (Opus 5.5)", as Apache projects ask for, and its relatives. The value may be free text, so it must
+# name a tool or a model. An address after the name means a person ("Assisted by: Devin Smith <d@x.io>") unless it is a no-reply one.
+_WRITTEN = re.compile(r"^[ \t]*(?:generated[- ]by|ai-assisted[- ]by|ai-assisted|assisted[- ]by|assisted[- ]with|authored[- ]with)[ \t]*:[ \t]*(\S[^\n]*)",
+                      re.I | re.M)
+_TOOL_NAME = re.compile(rf"\b({_NAMES}|antigravity|junie)\b", re.I)
+_MODEL_NAME = re.compile(r"(?:^|[\s:/`(])(?:(?:chat)?gpt|deepseek|qwen|glm|kimi|grok|mistral|llama\.cpp)(?=[-:/ .)`\d]|$)|^(?:an? )?(?:llm|ai)\b", re.I)
+_PERSON = re.compile(r"<(?!noreply@)[^>\s]+@[^>]+>", re.I)
 _ADDRESS_TOOL = {"anthropic": "claude", "openai": "codex", "ampcode": "amp"}
 # The tool is the commit's author (an agent that commits under its own name)
 _AGENT_AUTHOR = re.compile(r"copilot-swe-agent|\bcopilot\[bot\]|devin-ai-integration|claude\[bot\]|claude-code\[bot\]|cursor\[bot\]|cursoragent"
@@ -75,8 +87,19 @@ def _less_common(message: str) -> str | None:
         return "claude"
     if _CAPY.search(message):
         return "capy"
-    m = _ASSISTED.search(message)
-    return None if not m else "copilot" if m[1] else "antigravity" if m[2] else "other AI"
+    if m := _AGENTS.search(message):
+        return next((g.lower() for g in m.groups()[:4] if g), "other AI")
+    if m := _ASSISTED.search(message):
+        return "copilot" if m[1] else "antigravity" if m[2] else "other AI"
+    return next((tool for m in _WRITTEN.finditer(message) if (tool := _written_by(m[1]))), None)
+
+
+def _written_by(value: str) -> str | None:
+    if _PERSON.search(value):
+        return None
+    if m := _TOOL_NAME.search(value):
+        return "cursor" if m[1].lower().startswith("cursor") else m[1].lower()
+    return "other AI" if _MODEL_NAME.search(value) else None
 
 
 def is_other_bot(author: str, email: str) -> bool:
