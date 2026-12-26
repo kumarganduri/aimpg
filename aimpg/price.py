@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from aimpg import gitkept, ledger
+from aimpg import gitkept, labels, ledger
 from aimpg.gone import MOVE_CHARS, MOVE_LINES
 from aimpg.repo import NotARepo, _day, _git
 
@@ -34,19 +35,23 @@ _NAMED = re.compile(r"^(?P<indent>\s*)(?:@?\w+\s+)*?(?:async\s+)?(?:def|class|fu
 
 
 def head_lines(repo: str) -> dict[str, list[str]]:
-    """file -> its lines at HEAD, for text files a person or an agent writes."""
-    out = {}
-    for path in _git(repo, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD").splitlines():
-        if GENERATED.search(path):
-            continue
-        full = Path(repo) / path
-        try:
-            if full.is_symlink() or full.stat().st_size > MAX_BYTES:
-                continue
-            text = full.read_text()
-        except (OSError, UnicodeDecodeError):
-            continue
-        out[path] = text.splitlines()
+    """file -> its lines in the latest commit, for text files a person or an agent writes. Work not committed yet has no price."""
+    blobs = []
+    for row in _git(repo, "-c", "core.quotePath=false", "ls-tree", "-r", "-l", "-z", "HEAD").split("\0"):
+        meta, _, path = row.partition("\t")
+        got = meta.split()
+        if len(got) == 4 and got[1] == "blob" and got[0] != "120000" and int(got[3]) <= MAX_BYTES and not GENERATED.search(path):
+            blobs.append((got[2], path))
+    if not blobs:
+        return {}
+    raw = subprocess.run(["git", "-C", repo, "cat-file", "--batch"], input="\n".join(b for b, _ in blobs).encode() + b"\n", capture_output=True, check=True).stdout
+    out, at = {}, 0
+    for _, path in blobs:
+        end = raw.index(b"\n", at)
+        size = int(raw[at:end].split()[-1])
+        body, at = raw[end + 1:end + 1 + size], end + size + 2
+        if b"\0" not in body[:8000]:
+            out[path] = body.decode(errors="replace").splitlines()
     return out
 
 
@@ -116,7 +121,9 @@ def summarize(repo: str, costs: dict[str, dict] | None = None) -> dict:
         price = paid.get(path, {})
         if price:
             files.append({"file": path, "usd": sum(price.values()), "lines": len(lines), "priced": sum(k in price for k in keys) / len(keys)})
-    return {"repo": Path(top).name, "commits": len(done), "usd": sum(w["usd"] for w in done), "from": min((w["ts"] for w in done), default=None),
+    dearest = max((q for f in files if not labels.NOT_CODE.search(f["file"]) for q in parts(here[f["file"]], paid[f["file"]])
+                   if not q["name"].startswith("(")), key=lambda q: q["usd"], default=None)
+    return {"dearest": dearest and {k: dearest[k] for k in ("lines", "usd")}, "repo": Path(top).name, "commits": len(done), "usd": sum(w["usd"] for w in done), "from": min((w["ts"] for w in done), default=None),
             "standing": standing, "gone": gone, "no_lines": no_lines, "files": sorted(files, key=lambda f: -f["usd"]),
             "gone_files": [{"file": p, "usd": v, "lines": gone_lines[p], "deleted": p not in here} for p, v in gone_file.most_common() if v > 0],
             "gone_commits": sorted(gone_commit, key=lambda c: -c["gone_usd"]), "_paid": paid, "_here": here}
@@ -140,7 +147,7 @@ def parts(lines: list[str], price: dict[str, float]) -> list[dict]:
         for i in range(start, end):
             owner[i] = n
     out = [{"name": name, "line": start + 1, "lines": 0, "usd": 0.0} for start, _, name in marks]
-    rest = {"name": "(everything else)", "line": 1, "lines": 0, "usd": 0.0}
+    rest = {"name": "(outside functions)", "line": 1, "lines": 0, "usd": 0.0}
     seen: set[str] = set()
     for i, line in enumerate(lines):
         piece = rest if owner[i] is None else out[owner[i]]
@@ -177,6 +184,8 @@ def render(s: dict, limit: int = TOP) -> str:
         out += [f"    still in the code   {_usd(s['standing']):>10}   {s['standing'] / spent:4.0%}", f"    thrown away         {_usd(s['gone']):>10}   {s['gone'] / spent:4.0%}"]
     if s["no_lines"]:
         out += [f"    added no lines      {_usd(s['no_lines']):>10}"]
+    if s["dearest"]:
+        out += [f"    dearest function    {_usd(s['dearest']['usd']):>10}   for {s['dearest']['lines']:,} lines"]
     out += ["", "  MOST EXPENSIVE FILES", f"    {'Cost':>10}  {'Per line':>9}  {'Lines':>6}  File"]
     for f in s["files"][:limit]:
         n = f["lines"] * f["priced"]
@@ -207,11 +216,47 @@ def render_file(s: dict, path: str, limit: int = 20) -> str:
     return "\n".join([*out, "", *HOW]) + "\n"
 
 
+def card_svg(s: dict) -> str:
+    """The card: totals only. No repo, file or function names, commit messages or people."""
+    from aimpg.card import H, W
+
+    spent = s["standing"] + s["gone"]
+    share = s["gone"] / spent
+    d = s["dearest"]
+    row = lambda y, v, k: f'<text x="72" y="{y}" class="v">{v}</text><text x="330" y="{y}" class="k">{k}</text>'  # noqa: E731
+    rows = row(430, _usd(s["standing"]), "of it is in code that is still there")
+    if d:
+        rows += row(492, _usd(d["usd"]), f"went into one function of {d['lines']:,} line{'' if d['lines'] == 1 else 's'}")
+    rows += row(554 if d else 492, f"{s['commits']:,}", "commits made with AI help")
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+<style>
+.bg{{fill:#10292a}} .k{{font:500 28px "IBM Plex Sans",Helvetica,Arial,sans-serif;fill:#c3d3ce}}
+.v{{font:700 40px "IBM Plex Mono",Menlo,monospace;fill:#ffffff}}
+.eyebrow{{font:600 22px "IBM Plex Mono",Menlo,monospace;fill:#f0ad3a;letter-spacing:3px}}
+.big{{font:800 132px "Archivo","Helvetica Neue",Arial,sans-serif;fill:#ffffff}}
+.biglabel{{font:500 32px "IBM Plex Sans",Helvetica,Arial,sans-serif;fill:#e2ece8}}
+.foot{{font:500 20px "IBM Plex Mono",Menlo,monospace;fill:#9fb9b2}}
+</style>
+<rect class="bg" width="{W}" height="{H}"/>
+<rect x="0" y="0" width="{W}" height="8" fill="#f0ad3a"/>
+<text x="72" y="80" class="eyebrow">WHAT MY CODE COST</text>
+<text x="66" y="212" class="big">{_usd(s["gone"])}</text>
+<text x="72" y="268" class="biglabel">of AI work went into code I threw away</text>
+<rect x="72" y="306" width="1056" height="26" fill="#3b6b65"/><rect x="72" y="306" width="{1056 * share:.0f}" height="26" fill="#f0ad3a"/>
+{rows}
+<text x="72" y="606" class="foot">at API list prices, from my own logs</text>
+<text x="1128" y="606" class="foot" text-anchor="end">price yours: uvx aimpg price</text>
+</svg>
+'''
+
+
 def add_parser(sub) -> None:
     p = sub.add_parser("price", help="what each file and function cost to write with AI, and what the code you threw away cost")
     p.add_argument("path", nargs="?", type=Path, default=Path("."), help="a repo, or one file in it (default: current folder)")
     p.add_argument("--top", type=int, default=TOP, help=f"rows to show (default {TOP})")
-    p.add_argument("--json", type=Path, default=None, help="also write the numbers as JSON")
+    p.add_argument("--share", type=Path, nargs="?", const=Path("aimpg-price.svg"), default=None, metavar="FILE",
+                   help="also write a share card (SVG, plus PNG where possible): totals only, no names")
+    p.add_argument("--json", type=Path, default=None, help="also write the numbers as JSON (with file names and commit titles)")
 
 
 def main(args) -> int:
@@ -238,4 +283,19 @@ def main(args) -> int:
         return 1
     if args.json:
         args.json.write_text(json.dumps({k: v for k, v in s.items() if not k.startswith("_")}, indent=1))
+    if args.share:
+        if not s["standing"] + s["gone"]:
+            print("\nNo share card: no priced lines here yet.")
+            return 0
+        from aimpg import card
+
+        svg = args.share.with_suffix(".svg")
+        svg.parent.mkdir(parents=True, exist_ok=True)
+        svg.write_text(card_svg(s))
+        try:
+            png = card.to_png(svg)
+        except Exception as exc:  # the card itself is written; a renderer problem must not hide it
+            print(f"\n(Couldn't render the PNG: {exc}; the SVG is still written.)")
+            png = None
+        print(f"\nShare card: {png or svg} (totals only: no repo, file or function names)")
     return 0

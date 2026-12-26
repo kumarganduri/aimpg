@@ -25,6 +25,7 @@ WORKING CHANGES (commits that shipped and lasted 30 days)
 | Your question | Command | What it reads |
 |---|---|---|
 | What did my AI coding cost (money, energy, CO₂), and how much of that work lasted? | `uvx aimpg report` | The Claude Code, Codex or Cursor usage already on your machine |
+| What did each file and function cost to write, and what did the code I threw away cost? | `uvx aimpg price` | Your AI usage, and the git history of the repo |
 | Did my plan's limit shrink, or did I use more? | `uvx aimpg limits` | The limit percentages Codex logs, and Claude Code's (in a terminal) once `aimpg live` is installed |
 | Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay select .` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
@@ -48,7 +49,7 @@ Everything runs on your machine. Nothing is uploaded.
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.16.1` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.17.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -175,7 +176,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.16.1   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.17.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -295,6 +296,25 @@ aimpg limits
 Codex logs a reading with every call, so past weeks work at once. Claude Code shows its percentages only to the status line, so they are saved from the day you run `aimpg live install`, and only while you use it in a terminal: the desktop app runs aimpg's commit note but, as far as we can see, no status line. `--evidence` writes a table to paste into a bug report, with no prompts, paths or repo names.
 
 **It can't see use elsewhere.** Another computer, or a chat app that shares the limit, makes 1% look as if it bought less. A rise during a break is left out for that reason, but use at the same time can't be told apart. So it never says a provider cut your plan.
+
+### 14. See what your code cost
+```bash
+aimpg price                      # the whole repo
+aimpg price src/checkout.py      # one file, function by function
+```
+```
+  116 commits with a recorded cost since 2026-10-01: $452.43
+    still in the code      $403.35    89%
+    thrown away             $49.09    11%
+
+  MOST EXPENSIVE FILES
+          Cost   Per line   Lines  File
+        $20.88     $0.037     583  aimpg/replay/run.py
+        $15.08     $0.096     157  aimpg/coach.py
+```
+*(aimpg's own repo, shortened.)* It works on code you already have: aimpg knows what each AI-assisted commit cost, and follows that commit's lines to where they are today, through squashes, rebases, renames and moves. `--share` writes a card with totals only, with no repo, file or function names.
+
+**A price is a share, not a measurement.** A commit's cost is spread evenly over the lines it added, because nobody can say which line took the most work. Costs are at API list prices. Only commits whose logs aimpg has seen can be priced, and Claude Code deletes its logs after 30 days, so run `aimpg report` now and then. Thrown away isn't the same as wasted: a first version that taught you something was worth paying for.
 
 ## Privacy
 
