@@ -372,7 +372,7 @@ def _main(argv: list[str] | None = None) -> int:
     if args.command == "sci":
         from aimpg import sci
 
-        ledger.record(task_energy(attribution.tasks), ledger.LEDGER)
+        ledger.record(task_energy(attribution.tasks), ledger.LEDGER, since)
         judged = durable.judge(ledger.load(ledger.LEDGER), now)
         in_window = [r for r in parsed.requests if r.ts >= since]
         result = sci.compute(in_window, len(attribution.tasks), judged,
@@ -384,7 +384,7 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     # LEDGER passed explicitly: the defaults are bound at import, so a patched LEDGER (tests) would be ignored
-    ledger.record(task_energy(attribution.tasks), ledger.LEDGER)
+    ledger.record(task_energy(attribution.tasks), ledger.LEDGER, since)
     judged = durable.judge(ledger.load(ledger.LEDGER), now)
     sys.stdout.write(render(parsed, attribution, since, now, judged))
     if args.share:

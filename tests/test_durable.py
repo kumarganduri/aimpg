@@ -1,5 +1,7 @@
 import time
 
+import json
+
 import pytest
 
 from aimpg import durable, ledger
@@ -134,3 +136,54 @@ def test_a_session_split_further_later_still_counts_once(tmp_path):
     ledger.record([te("A", 1.0, 10.0)], path)
     ledger.record([te("A", 0.5, 5.0), te("B", 0.5, 5.0)], path)
     assert sum(r["usd"] for r in ledger.load(path).values()) == pytest.approx(10.0)
+
+
+def _energy(sha, ts, ids, usd, repo="/r"):
+    from aimpg.energy import WhRange
+    from aimpg.model import Request, Task, Usage
+    from aimpg.receipt import TaskEnergy
+
+    t = Task(repo, sha, ts, sha, "fuzzy", "kept", author="a")
+    for i in ids:
+        t.add(Request(f"req{i}", "s", "claude-opus-5-5", ts - 50 + i / 100, Usage(output=100_000), repo), 1.0)
+    return TaskEnergy(t, WhRange(1, 2), WhRange(0, 0), usd=usd)
+
+
+def test_requests_that_moved_to_another_commit_count_once(tmp_path):
+    # You commit by hand mid-session and run a report; later the agent commits, and the same requests turn out to be its own.
+    path = tmp_path / "ledger.json"
+    ledger.record([_energy("hand", 100, range(10), 10.0)], path)
+    ledger.record([_energy("agent", 200, range(12), 12.5)], path, since=0)
+    assert [r["sha"] for r in ledger.load(path).values()] == ["agent"]
+    assert ledger._read(path)["/r|hand"]["moved_to"] == "agent"  # kept in the file, not counted
+    ledger.record([_energy("hand", 100, range(10), 10.0), _energy("agent", 200, range(10, 12), 2.5)], path, since=0)
+    assert "/r|hand" in ledger.load(path)  # and it counts again if a later run says so
+
+
+def test_deleted_logs_never_drop_a_record(tmp_path):
+    path = tmp_path / "ledger.json"
+    ledger.record([_energy("old", 100, range(10), 10.0)], path)
+    ledger.record([_energy("new", 5000, range(50, 60), 7.0)], path, since=0)
+    ledger.record([], path, since=0)
+    assert sum(r["usd"] for r in ledger.load(path).values()) == pytest.approx(17.0)
+
+
+def test_a_run_over_a_shorter_period_leaves_older_commits_alone(tmp_path):
+    path = tmp_path / "ledger.json"
+    ledger.record([_energy("before", 100, range(10), 10.0)], path)
+    data = ledger._read(path)
+    data["/r|before"]["ts"] = 90  # its requests now show up as the lead-up of the first commit inside the period
+    path.write_text(json.dumps(data))
+    ledger.record([_energy("first", 100, range(12), 12.0)], path, since=95)
+    assert "/r|before" in ledger.load(path)
+
+
+def test_records_from_before_samples_were_kept(tmp_path):
+    path = tmp_path / "ledger.json"
+    ledger.record([_energy("hand", 100, range(10), 10.0)], path)
+    data = ledger._read(path)
+    del data["/r|hand"]["sample"]
+    path.write_text(json.dumps(data))
+    far = _energy("other", 60, range(70, 71), 0.1, repo="/elsewhere")
+    ledger.record([far, _energy("agent", 200, range(10), 12.5)], path, since=0)
+    assert "/r|hand" in ledger.load(path)  # nothing ties the two together: its calls are not before it, so it stays

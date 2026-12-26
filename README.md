@@ -303,9 +303,9 @@ aimpg price                      # the whole repo
 aimpg price src/checkout.py      # one file, function by function
 ```
 ```
-  116 commits with a recorded cost since 2026-10-01: $452.43
-    still in the code      $403.35    89%
-    thrown away             $49.09    11%
+  156 commits with a recorded cost since 2026-10-01: $681.21
+    still in the code      $614.97    90%
+    thrown away             $65.71    10%
 
   MOST EXPENSIVE FILES
           Cost   Per line   Lines  File
@@ -314,7 +314,7 @@ aimpg price src/checkout.py      # one file, function by function
 ```
 *(aimpg's own repo, shortened.)* It works on code you already have: aimpg knows what each AI-assisted commit cost, and follows that commit's lines to where they are today, through squashes, rebases, renames and moves. `--share` writes a card with totals only, with no repo, file or function names.
 
-**A price is a share, not a measurement.** A commit's cost is spread evenly over the lines it added, because nobody can say which line took the most work. Costs are at API list prices. Only commits whose logs aimpg has seen can be priced, and Claude Code deletes its logs after 30 days, so run `aimpg report` now and then. Thrown away isn't the same as wasted: a first version that taught you something was worth paying for.
+**A price is a share, not a measurement.** A commit's cost is spread evenly over the lines it added, because nobody can say which line took the most work. Costs are at API list prices. Only commits whose logs aimpg has seen can be priced, and Claude Code deletes its logs after 30 days, so run this or `aimpg report` now and then. Thrown away isn't the same as wasted: a first version that taught you something was worth paying for.
 
 ## Privacy
 

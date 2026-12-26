@@ -268,7 +268,7 @@ def _short(text: str, n: int) -> str:
 HOW = ["How to read this",
        "  - A commit's cost is spread evenly over the lines it added. That is a convention: no one knows which line took the most work.",
        "  - Cost is at API list prices, so on a subscription read it as the size of the work, not your bill.",
-       "  - Only commits whose logs aimpg has seen are priced. Run `aimpg report` now and then: Claude Code deletes logs after 30 days.",
+       "  - Only commits whose logs aimpg has seen are priced. Run this or `aimpg report` now and then: Claude Code deletes logs after 30 days.",
        "  - Thrown away means the text of the line is gone. Changing a line, or a formatter that re-breaks lines, counts too.",
        "  - It is not the same as wasted. A first version that taught you something was worth paying for."]
 
@@ -276,7 +276,7 @@ HOW = ["How to read this",
 def render(s: dict, limit: int = TOP) -> str:
     out = [f"WHAT THE CODE IN {s['repo']} COST", ""]
     if not s["commits"]:
-        return "\n".join([*out, "No commit here has a recorded AI cost yet. Run `aimpg report` first: it reads your Claude Code and Codex logs", "and keeps what each commit cost.", ""])
+        return "\n".join([*out, "No commit here has a recorded AI cost. aimpg looked in the Claude Code and Codex logs on this machine; Claude Code", "deletes its logs after 30 days. To see what else aimpg can do here:  aimpg repo", ""])
     spent = s["standing"] + s["gone"]
     out += [f"  {s['commits']:,} commits with a recorded cost since {_day(s['from'])}: {_usd(s['usd'])}"]
     if spent:
@@ -364,6 +364,22 @@ def add_parser(sub) -> None:
     p.add_argument("--json", type=Path, default=None, help="also write the numbers as JSON (with file names and commit titles)")
 
 
+def refresh(days: int = 100) -> None:
+    """Bring aimpg's own history up to date from the logs on this machine, as `aimpg report` does."""
+    import time
+
+    from aimpg import codex_logs
+    from aimpg.attribution import attribute
+    from aimpg.logs import iter_log_files, parse_logs
+    from aimpg.receipt import task_energy
+
+    parsed = codex_logs.merge(parse_logs(iter_log_files()), codex_logs.parse_codex(codex_logs.iter_files()))
+    if parsed.requests:
+        now = time.time()
+        since = now - days * 86400
+        ledger.record(task_energy(attribute(parsed, since, now).tasks), ledger.LEDGER, since)
+
+
 def main(args) -> int:
     path = args.path.expanduser()
     if args.top < 1:
@@ -374,6 +390,8 @@ def main(args) -> int:
         return 1
     folder = path if path.is_dir() else path.parent
     try:
+        _git(str(folder), "rev-parse", "--git-dir")  # not a repo: say so before reading any logs
+        refresh()
         under = _git(str(folder), "rev-parse", "--show-prefix") if path.is_dir() else ""
         s = summarize(str(folder), under=under)
         if path.is_file():

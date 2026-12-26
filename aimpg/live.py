@@ -214,7 +214,7 @@ def compute_baseline() -> dict:
     all_energies = task_energy(attribution.tasks)
     from aimpg import ledger
 
-    ledger.record(all_energies)  # the daily refresh also keeps the history growing
+    ledger.record(all_energies, since=now - 30 * 86400)  # the daily refresh also keeps the history growing
     energies = [e for e in all_energies if e.task.requests]
     kept = [e for e in energies if e.task.status in KEPT]
     pool = kept if len(kept) >= 5 else energies

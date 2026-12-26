@@ -165,7 +165,7 @@ def test_named_pieces_in_several_languages(line, name):
 def test_the_command(repo, tmp_path, capsys, monkeypatch):
     repo.commit({"secret_plan.py": SOURCE}, "feat: secret", T)
     assert main(["price", str(repo.path)]) == 0
-    assert "aimpg report" in capsys.readouterr().out  # nothing recorded yet: says what to do
+    assert "No commit here has a recorded AI cost" in capsys.readouterr().out
     pay(repo, 9.0)
     monkeypatch.setattr("aimpg.card.to_png", lambda svg: None)
     assert main(["price", str(repo.path), "--share", str(tmp_path / "c.svg"), "--json", str(tmp_path / "p.json")]) == 0
