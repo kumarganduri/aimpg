@@ -55,21 +55,22 @@ def page(s: dict, f: dict, style: str) -> str:
 {style}<style>table {{ min-width:0; }} tbody th {{ font-weight:500; }}</style></head><body><div class="wrap">
 <div class="eyebrow">AI Coding MPG · Field study</div>
 <h1>{title}</h1>
-<p class="lede">In September 2026, {pct(sep['any'])} of the commits written for Linux said AI had helped. In November, {pct(nov['any'])} did. I doubt the developers
-stopped using AI in a month. The kernel stopped asking them to say so in the commit.</p>
+<p class="lede">In September 2026, {pct(sep['any'])} of the commits written for Linux said AI had helped. In November, about {pct(nov['any'])} did. I doubt the developers
+stopped using AI in a month. The kernel dropped the standard line for saying so.</p>
 <div class="facts">
 <div><b>{pct(sep['any'])} → {pct(nov['any'])}</b>of Linux commits, Sept to Nov</div><div><b>{p['stopped']} of {p['people']}</b>people stopped saying it</div>
 <div><b>{OTHERS['september']}% → {OTHERS['november']}%</b>average of {OTHERS['projects']} other projects</div>
 </div>
 
 <h2>What changed</h2>
-<p>From January 2026 the kernel’s documentation asked for an <code>Assisted-by:</code> line on patches made with help from an AI tool. The maintainers
+<p>In January 2026 kernel developers added a request to their documentation (in the main tree from February): patches made with help from an AI tool should carry an <code>Assisted-by:</code> line. The maintainers
 <a href="https://lwn.net/Articles/1099594/">agreed to drop the request</a> on 8 October, and
-<a href="https://github.com/torvalds/linux/commit/1e035297">the change</a> reached the main branch on 21 October. The kernel still asks people to describe
-tool use in the email that introduces their patches. Those emails mostly don’t end up in git, so they are not counted here.</p>
+<a href="https://github.com/torvalds/linux/commit/1e035297">the change</a> reached the main branch on 21 October. The kernel’s
+<a href="https://github.com/torvalds/linux/blob/master/Documentation/process/generated-content.rst">general guidelines</a> still ask people to be open about the tools
+they used, in the email that introduces their patches and in the commit message. What went away is the standard line. The emails mostly don’t end up in git, so they are not counted here.</p>
 
 <h2>Every commit of the year</h2>
-<figure><figcaption><b>Share of Linux commits that say AI helped</b><span class="verdict">By the week each commit was written. Hover over a week for its numbers.</span></figcaption>
+<figure><figcaption><b>Share of Linux commits that say AI helped</b><span class="verdict">By the week each commit was written. On a computer, hover over a week for its numbers.</span></figcaption>
 {chart(s['weeks'])}
 </figure>
 <p class="legend"><span style="color:var(--accent)">■</span> in a label line or a plain sentence such as “An LLM was used to draft this fix” &nbsp; <span style="color:var(--dot)">■</span> in a label line only</p>
@@ -85,14 +86,18 @@ it was {c['stopped']} of {c['people']} ({pct(c['stopped'] / c['people'])}), agai
 
 <h2>Elsewhere it went up</h2>
 <p>Across {OTHERS['projects']} other popular projects with at least 20 commits in both months, the average share of commits crediting AI rose from
-{OTHERS['september']}% to {OTHERS['november']}% ({OTHERS['change']}).</p>
+{OTHERS['september']}% to {OTHERS['november']}% ({OTHERS['change']}). Most of that came from about one project in ten. The typical project
+rose by about half a point: 250 rose, 150 fell and 63 did not change. These are counted by the month a commit landed in the project.</p>
 
 <h2>What this does not show</h2>
 <ul>
 <li>That people stopped using AI, or are hiding it. It shows that they stopped saying so in the commit.</li>
 <li>Why each person stopped. Nobody was asked.</li>
 <li>What happens next. It is one project, and one month after the change.</li>
-<li>Commits not merged yet. Some written in November were still waiting on 25 December, and are missing.</li>
+<li>Commits not merged yet. Some written in November were still waiting on 25 December, and are missing. At the same point in its life September
+read 15%, and it reads 18% now. So November may still rise by a few points, but that is not the fall.</li>
+<li>Every way of saying it. Plain sentences are found by matching words. Of 40 from November read by a second AI agent, 2 were not about AI helping, and phrases such as
+“discovered by an LLM” are missed. A broader match gives about 6% for November.</li>
 <li>How much AI is used. A credit is a line somebody, or their tool, wrote.</li>
 </ul>
 

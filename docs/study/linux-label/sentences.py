@@ -5,7 +5,8 @@
 `aimpg credits` counts label lines only. After the kernel dropped its label some people wrote a sentence instead, so this
 adds those: a sentence that names an AI tool or model together with a word for making the change (drafted, prepared, helped,
 assisted ...). Trailer lines and known false friends (the Copilot key, the Opus codec, Gemini Lake) are left out. It is a word match.
-Of 30 matches picked at random from after the change, all 30 were about AI helping to find, write or review it."""
+Of 30 matches picked at random from after the change, all 30 were about AI helping to find, write or review it. Of 40
+more, read later by a second AI agent, 2 were not."""
 
 import json
 import re
