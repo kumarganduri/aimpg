@@ -25,7 +25,7 @@ WORKING CHANGES (commits that shipped and lasted 30 days)
 | Your question | Command | What it reads |
 |---|---|---|
 | What did my AI coding cost (money, energy, CO₂), and how much of that work lasted? | `uvx aimpg report` | The Claude Code, Codex or Cursor usage already on your machine |
-| Did my plan's limit shrink, or did I use more? | `uvx aimpg limits` | The limit percentages Codex logs, and Claude Code's once `aimpg live` is installed |
+| Did my plan's limit shrink, or did I use more? | `uvx aimpg limits` | The limit percentages Codex logs, and Claude Code's (in a terminal) once `aimpg live` is installed |
 | Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay select .` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
 | Did changing CLAUDE.md or AGENTS.md change how long the AI's work lasts? | `uvx aimpg rules` | Git history only: no logs, no model |
@@ -48,7 +48,7 @@ Everything runs on your machine. Nothing is uploaded.
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.16.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.16.1` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -80,7 +80,7 @@ WHAT WOULD HAVE SAVED THE MOST (measured on your logs; upper bounds that overlap
 uv tool install aimpg && aimpg live install     # shows the change, asks y/N, keeps a backup
 ```
 ```
-⚡ task $1.96 · usual $2.05 · ctx 160k (92% from before your last commit) · 5h 63%
+⚡ task $1.96 · usual $2.05 · ctx 160k (92% from before your last commit) · 5h 63% · week 41%
 ```
 After the agent commits, one line for you only (never sent to the model): *"that commit cost $2.40 over 31 AI requests."* Undo with `aimpg live uninstall`.
 
@@ -175,7 +175,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.16.0   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.16.1   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -292,7 +292,7 @@ aimpg limits
 ```
 *(Illustration, not real data.)* A subscription shows a percentage but not what a percent is worth, so "my plan got smaller" and "I used more" look the same. This divides the work done on your machine, at API list prices, by how far the limit moved. It compares only windows with similar work (models, and how much was read from cache) and stays quiet about differences under a third, because a little use elsewhere can cause those.
 
-Codex logs a reading with every call, so past weeks work at once. Claude Code shows its percentages only to the status line, so they are saved from the day you run `aimpg live install`. `--evidence` writes a table to paste into a bug report, with no prompts, paths or repo names.
+Codex logs a reading with every call, so past weeks work at once. Claude Code shows its percentages only to the status line, so they are saved from the day you run `aimpg live install`, and only while you use it in a terminal: the desktop app runs aimpg's commit note but, as far as we can see, no status line. `--evidence` writes a table to paste into a bug report, with no prompts, paths or repo names.
 
 **It can't see use elsewhere.** Another computer, or a chat app that shares the limit, makes 1% look as if it bought less. A rise during a break is left out for that reason, but use at the same time can't be told apart. So it never says a provider cut your plan.
 

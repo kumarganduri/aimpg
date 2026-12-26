@@ -104,6 +104,8 @@ def write_notes(repo: str, energies, *, author: str | None = None) -> tuple[int,
 
 def push(repo: str, remote: str = "origin") -> str:
     """Merge teammates' notes from the remote (keeping ours on the rare same-commit clash), then push."""
+    if remote not in _git(repo, "remote").split():
+        raise GitError(f"this repo has no remote called {remote}, so there is nowhere to push. The notes are written locally; name another with --remote")
     incoming = f"refs/notes/{NOTES_REF}-incoming"
     for attempt in range(2):
         try:

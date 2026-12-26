@@ -264,6 +264,9 @@ def status_line(data: dict, state: SessionState, usual: float | None) -> str:
     five = ((data.get("rate_limits") or {}).get("five_hour") or {}).get("used_percentage")
     if isinstance(five, (int, float)):
         parts.append(f"5h {five:.0f}%")
+    week = ((data.get("rate_limits") or {}).get("seven_day") or {}).get("used_percentage")
+    if isinstance(week, (int, float)):
+        parts.append(f"week {week:.0f}%")
     return "⚡ " + " · ".join(parts)
 
 

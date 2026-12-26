@@ -1,7 +1,7 @@
 name: test
 on:
   push:
-    branches: [main, "linux-*"]
+    branches: [main]  # a branch is tested through its pull request
   pull_request:
 jobs:
   test:

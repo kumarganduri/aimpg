@@ -70,3 +70,24 @@ def test_git_notes_are_not_counted_as_commits(tmp_path):
     commit(tmp_path, "a.py", "2026-03-10T12:00:00+0000")
     git(tmp_path, "notes", "--ref=aimpg", "add", "-m", json.dumps({"usd": 1}), "HEAD")
     assert [c.subject for c in gitkept.load_commits(str(tmp_path), year._start(2026), reflog=False)] == ["add a.py"]
+
+
+def test_help_lists_each_command_once(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    first = [line.split()[0] for line in capsys.readouterr().out.splitlines() if line.startswith("  ") and line[2] != " " and not line.startswith(("  -", "  COMMAND"))]  # the same on every Python version
+    assert len(first) == len(set(first)) == 17 and "limits" in first
+
+
+def test_a_script_notices_when_there_was_nothing_to_export(tmp_path):
+    logs = ["--logs", str(tmp_path / "a"), "--codex-logs", str(tmp_path / "b")]
+    assert main(["export", "--csv", str(tmp_path / "x.csv"), *logs]) == 1 and not (tmp_path / "x.csv").exists()
+    assert main(["report", *logs]) == 0
+
+
+def test_notes_push_without_a_remote_says_so(tmp_path):
+    from aimpg import team
+
+    git(tmp_path, "init", "-qb", "main")
+    with pytest.raises(gitkept.GitError, match="no remote called origin"):
+        team.push(str(tmp_path))

@@ -372,6 +372,7 @@ def render(ws: list[Window]) -> str:
 NOTHING = """No limit readings with any movement in the last {days} days.
   Codex        records them by itself when you are signed in with a ChatGPT plan (not with an API key).
   Claude Code  only shows them to its status line. To save them from now on: aimpg live install
+               That works in a terminal. The desktop app does not seem to run status lines.
 """
 
 
