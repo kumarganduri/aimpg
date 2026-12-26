@@ -120,7 +120,8 @@ def _cut_off(repo: str) -> set[str]:
 
 
 def read_repo(repo: str, start: float, end: float, authors: list[str], everyone: bool = False) -> list[dict]:
-    """One row per commit you made on the repo's main branch in [start, end)."""
+    """One row per commit you made on the repo's main branch in the year from `start` to `end`, on the author's clock."""
+    year, start, end = datetime.fromtimestamp(start).year, start - 2 * DAY, end + 2 * DAY  # clocks differ by up to 26 hours
     ref, _ = gitkept.default_ref(repo)
     msgs = labels.messages(repo, start, ref)
     is_mine = _is_mine(repo, authors)
@@ -135,8 +136,29 @@ def read_repo(repo: str, start: float, end: float, authors: list[str], everyone:
     commits = sorted((c for c in commits if c.sha in msgs), key=lambda c: c.ts)
     cut = _cut_off(repo)
     inside = {c.sha for c in commits if c.sha in tools and start <= c.ts < end and c.sha not in cut}
+    offsets = _offsets(repo, start, ref)
+    inside = {c.sha for c in commits if c.sha in inside and _local({"ts": c.ts, "offset": offsets.get(c.sha)}).year == year}
     lines = _sweep(commits, inside)
-    return [{"repo": Path(repo).name, "sha": c.sha, "ts": c.ts, "tool": tools[c.sha], "subject": c.subject, **lines[c.sha]} for c in commits if c.sha in inside]
+    return [{"repo": Path(repo).name, "sha": c.sha, "ts": c.ts, "offset": offsets.get(c.sha), "tool": tools[c.sha], "subject": c.subject, **lines[c.sha]} for c in commits if c.sha in inside]
+
+
+def _offsets(repo: str, start: float, ref: str) -> dict[str, int]:
+    """sha -> the author's own UTC offset in seconds. A commit made at 9 in the evening in Lima was made in the evening,
+    wherever the person running this is."""
+    out = subprocess.run(["git", "-C", repo, "log", ref, "--no-merges", f"--since={int(start)}", "--format=%H %ad", "--date=format:%z"],
+                         capture_output=True, text=True).stdout
+    got = {}
+    for line in out.splitlines():
+        sha, _, z = line.partition(" ")
+        if re.fullmatch(r"[+-]\d{4}", z):
+            got[sha] = (1 if z[0] == "+" else -1) * (int(z[1:3]) * 3600 + int(z[3:]) * 60)
+    return got
+
+
+def _local(row: dict) -> datetime:
+    """When the commit was made, on the author's clock."""
+    offset = row.get("offset")
+    return datetime.fromtimestamp(row["ts"]) if offset is None else datetime(1970, 1, 1) + timedelta(seconds=row["ts"] + offset)
 
 
 def _streak(days: list[date]) -> tuple[int, date | None]:
@@ -159,10 +181,10 @@ def summarize(rows: list[dict], year: int, now: float) -> dict:
     rows = sorted({r["sha"]: r for r in rows}.values(), key=lambda r: r["ts"])
     code = [r for r in rows if r["added"]]
     ai = [r for r in code if r["tool"]]
-    when = [datetime.fromtimestamp(r["ts"]) for r in rows]
+    when = [_local(r) for r in rows]
     months = [{"month": m, "code": 0, "labelled": 0} for m in MONTHS]
     for r in code:
-        m = months[datetime.fromtimestamp(r["ts"]).month - 1]
+        m = months[_local(r).month - 1]
         m["code"] += 1
         m["labelled"] += r["tool"] is not None
     per_day = Counter(d.date() for d in when)
@@ -178,7 +200,7 @@ def summarize(rows: list[dict], year: int, now: float) -> dict:
         repos.append({"repo": name, "commits": sum(r["repo"] == name for r in rows), "code": len(mine), "labelled": sum(r["tool"] is not None for r in mine), **_lines(mine)})
     first = next((r for r in rows if r["tool"]), None)
     lasting = max(code, key=lambda r: r["added"] - r["gone"], default=None)
-    pick = lambda r: r and {"repo": r["repo"], "day": datetime.fromtimestamp(r["ts"]).date().isoformat(), "subject": r["subject"], "sha": r["sha"]}  # noqa: E731
+    pick = lambda r: r and {"repo": r["repo"], "day": _local(r).date().isoformat(), "subject": r["subject"], "sha": r["sha"]}  # noqa: E731
     return {"year": year, "so_far": now < _start(year + 1), "to": datetime.fromtimestamp(min(now, _start(year + 1) - 1)).date().isoformat(),
             "commits": len(rows), "code_commits": len(code), "labelled": len(ai), "active_days": len(per_day),
             "tools": dict(Counter(r["tool"] for r in ai).most_common()), "months": months, "lines": _lines(code), "rework": rework,
@@ -273,7 +295,9 @@ def render(s: dict, everyone: bool = False) -> str:
             "  - Labels undercount AI use: work done with AI but without a label counts as \"other\".",
             "  - Lines from late in the year have had less time to be deleted, so \"still standing\" flatters recent work.",
             "  - Lines are distinct, non-trivial lines in code files. Docs, config, lock files and copied-in libraries are left out.",
-            "  - Only each repo's main branch is read. Deleted is not the same as wrong."]
+            "  - Only each repo's main branch is read. Deleted is not the same as wrong.",
+            "  - Days and hours are on the clock of whoever made the commit.",
+            "  - `aimpg repo` also counts docs and config lines of the same commits, so its rework rate can differ a little."]
     out += _shallow_note(s)
     return "\n".join(out) + "\n"
 
@@ -346,6 +370,12 @@ def add_parser(sub) -> None:
     p.add_argument("--json", type=Path, default=None, help="also write the numbers as JSON")
 
 
+def _whose_hint(repos: list[str]) -> str:
+    if not any(_config(r, "user.email") or _config(r, "user.name") for r in repos):
+        return " Git has no name or email set here, so aimpg can't tell which are yours: add --author YOUR_EMAIL, or --everyone."
+    return " If you commit under another name or email, add --author. For the whole team: --everyone."
+
+
 def main(args, now: float | None = None) -> int:
     now = time.time() if now is None else now
     today = datetime.fromtimestamp(now)
@@ -373,7 +403,7 @@ def main(args, now: float | None = None) -> int:
     if not rows:
         print("\n".join(_shallow_note({"shallow": shallow})) + "\n" if shallow else "", end="")
         who = "commits" if args.everyone else "commits of yours"
-        print(f"No {who} from {year} in {_s(len(repos), 'repo')}." + ("" if args.everyone else " If you commit under another name or email, add --author."))
+        print(f"No {who} from {year} in {_s(len(repos), 'repo')}." + ("" if args.everyone else _whose_hint(repos)))
         return 1
     s = summarize(rows, year, now)
     s["spend"] = spend(rows)

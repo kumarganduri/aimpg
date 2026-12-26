@@ -15,7 +15,7 @@ was committed on 14 October and reached the main branch on 21 October.
 Sentences were rare before the change. By late November there were more of them than labels, but they replaced only part of what was lost.
 
 **Elsewhere it went up.** Across 463 other popular projects with at least 20 commits in both months, the average share of commits crediting
-AI rose from 16% in September to 20% in November (change +4.1 points, 95% interval +2.6 to +5.6). Those are the most-starred projects on
+AI rose from 16% in September to 20% in November (change +4.1 points, 95% interval +2.7 to +5.6). Those are the most-starred projects on
 GitHub, counted by credit line: the ones `aimpg credits` recognises, plus a list of rarer ones checked by hand.
 
 **The same people, before and after.** Everyone who said AI helped at least once in the 30 days to 8 October, and wrote at least one

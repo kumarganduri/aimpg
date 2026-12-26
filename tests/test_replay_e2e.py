@@ -231,7 +231,7 @@ def test_codex_agent_tokens_from_rollout_log_and_openai_only(prepared):
     rec = run_one(commit, fake("solve", agent="codex"), 0, layout, cfg(keys={"OPENAI_API_KEY": "sk-test"}), solution=solution)
     assert rec.outcome == "passed", rec.note
     assert rec.agent == "codex" and rec.model == "gpt-fake"
-    assert rec.usages[0] == [12000, 0, 0, 400] and len(rec.usages) == 3
+    assert rec.usages[0] == [12000, 0, 0, 300] and len(rec.usages) == 3
     assert rec.cost_known is False and rec.cost_usd == 0  # GPT prices aren't in the table: never guessed
     assert rec.tokens_check.startswith("unverified")
 

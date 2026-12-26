@@ -1,6 +1,7 @@
 """aimpg: energy receipts for AI coding.
 
     report    the fuel receipt for your Claude Code usage, with measured tips
+    limits    how much work 1% of your Codex or Claude plan limit buys, and whether that changed
     pr        AI energy + cost of the current branch's commits (markdown; --post to the PR)
     export    one CSV row per AI-assisted commit, for teams and sustainability reports
     replay    compare agent setups and models on your own past commits
@@ -89,7 +90,57 @@ def _demo(args) -> int:
     return 0
 
 
+START = """aimpg: miles per gallon for AI coding. Everything runs on your machine; nothing is uploaded.
+
+  Try one of these first:
+
+    {aimpg} report --demo   a sample receipt, from made-up data
+    {aimpg} report          what your AI coding cost, and how much of it lasted (reads Claude Code and Codex logs)
+    {aimpg} repo            in a git repo: does AI-labelled code last as long as the rest?
+    {aimpg} year ~/code     your year of coding with AI, with a card to share
+
+  All commands: {aimpg} --help
+"""
+
+
+def _called_as() -> str:
+    """How to type the command again: uvx runs from a cached folder that is not on the PATH."""
+    return "uvx aimpg" if "archive-v" in sys.prefix or "environments-v" in sys.prefix else "aimpg"
+
+
 def main(argv: list[str] | None = None) -> int:
+    """Run a command. An ordinary mistake (a missing file, a folder that is not a repo) gets one line, not a traceback."""
+    import json
+    import os
+
+    from aimpg.gitkept import GitError
+    from aimpg.repo import NotARepo
+
+    if not (sys.argv[1:] if argv is None else argv):
+        print(START.format(aimpg=_called_as()), end="")
+        return 0
+    if os.environ.get("AIMPG_DEBUG"):  # show the traceback
+        return _main(argv)
+    try:
+        code = _main(argv)
+        sys.stdout.flush()  # here, so that a closed pipe is noticed inside the try
+        return code
+    except BrokenPipeError:  # `aimpg repo | head`
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
+    except json.JSONDecodeError as exc:
+        why = f"that file is not valid JSON ({exc})"
+    except (GitError, NotARepo) as exc:
+        why = str(exc).strip().splitlines()[-1] if str(exc).strip() else "git failed"
+    except OSError as exc:
+        if exc.filename is None:
+            raise
+        why = f"{exc.strerror}: {exc.filename}"
+    print(f"aimpg: {why}", file=sys.stderr)
+    return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aimpg", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"aimpg {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -140,11 +191,13 @@ def main(argv: list[str] | None = None) -> int:
     hook.add_argument("event", choices=("post-commit",))
 
     from aimpg import credits as credits_mod
+    from aimpg import limits as limits_mod
     from aimpg import repo as repo_mod
     from aimpg import rules as rules_mod
     from aimpg import where as where_mod
     from aimpg import year as year_mod
 
+    limits_mod.add_parser(sub)
     repo_mod.add_parser(sub)
     rules_mod.add_parser(sub)
     where_mod.add_parser(sub)
@@ -159,6 +212,8 @@ def main(argv: list[str] | None = None) -> int:
     study_cli.add_parser(sub)
     sub.metavar = "{" + ",".join(a.dest for a in sub._choices_actions) + "}"  # the public commands only
     args = parser.parse_args(argv)
+    if args.command == "limits":
+        return limits_mod.main(args)
     if args.command == "repo":
         return repo_mod.main(args)
     if args.command == "rules":
@@ -236,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
               "  Logs somewhere else?  aimpg report --logs DIR   or   aimpg report --codex-logs DIR\n"
               "  Using Cursor?         export usage from cursor.com/dashboard, then: aimpg report --cursor-usage FILE.csv\n"
               "  Just looking?         aimpg report --demo   (a sample receipt from made-up data)\n"
+              "  No logs, but a repo?  aimpg repo   or   aimpg year ~/code   (they read git history only)\n"
               f"  No logs yet?          see what each model costs per solved task on real commits: {REPORT_URL}")
         return 0
     for path in args.cursor_usage:

@@ -63,6 +63,8 @@ def write_csv(rows: list[dict], path: Path) -> None:
 def branch_commits(repo: Path, base: str) -> list[str]:
     out = subprocess.run(["git", "-C", str(repo), "rev-list", "--no-merges", f"{base}..HEAD"], capture_output=True, text=True)
     if out.returncode != 0:
+        if "unknown revision" in out.stderr or "ambiguous argument" in out.stderr:
+            raise RuntimeError(f"there is no branch called {base} here. Name the branch yours started from, for example: --base master")
         raise RuntimeError(out.stderr.strip() or f"git rev-list {base}..HEAD failed")
     return out.stdout.split()
 

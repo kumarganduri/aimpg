@@ -76,7 +76,9 @@ def earlier(rows: list[tuple[int, str, str | None]], start: float, end: float) -
 
 
 def summarize(repo: str, days: int = 365, changed: tuple[float, float] | None = None, now: float | None = None) -> dict:
-    _git(repo, "rev-parse", "HEAD")
+    _git(repo, "rev-parse", "--git-dir")
+    if not _git(repo, "rev-list", "-n", "1", "--all"):
+        raise NotARepo("this repo has no commits yet")
     now = now or time.time()
     rows = [r for r in read(repo, now - days * DAY) if r[0] <= now]
     months: dict[str, list[int]] = defaultdict(lambda: [0, 0])

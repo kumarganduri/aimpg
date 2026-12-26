@@ -75,7 +75,8 @@ def render(s: dict) -> str:
     out = [f"AI-LABELLED COMMITS IN {s['repo']}",
            f"Code commits from {_day(s['from'])} to {_day(s['to'])}. Newer ones are too new to judge.", ""]
     if not total:
-        out += [f"No code commits in that period. Try a longer one: aimpg repo --days {s['days'] * 2}", ""]
+        out += ["No code commits old enough to judge: this is a shallow clone, so most history is missing.", "Get the rest with: git fetch --unshallow", ""] \
+            if s["shallow"] else [f"No code commits in that period. Try a longer one: aimpg repo --days {s['days'] * 2}", ""]
         return "\n".join(out)
     tools = ", ".join(f"{tool} {n:,}" for tool, n in s["tools"].items())
     shallow = ["  - This is a shallow clone, so some history is missing. For the full picture: git fetch --unshallow"] if s["shallow"] else []

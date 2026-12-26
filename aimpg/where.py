@@ -31,6 +31,7 @@ MIN_REWORKED = 5  # ... with at least this many reworked commits in the folder, 
 TOP = 5
 ROWS = 12  # folder rows shown unless --all
 CLEANUP_SHARE = 0.25  # one commit did at least this share of all deleting of AI-labelled lines ...
+SHALLOW = "This is a shallow clone, so most history is missing. Get the rest with: git fetch --unshallow"
 CLEANUP_COMMITS = 3  # ... and deleted lines from at least this many AI-labelled commits: it is named
 
 
@@ -193,11 +194,12 @@ def render(s: dict) -> str:
            f"Code commits from {_day(s['from'])} to {_day(s['to'])}. Newer ones are too new to judge.", ""]
     if not s["labelled"]["commits"]:
         out += ["No code commit in that period carries an AI tool's label, so there is nothing to place.",
-                "(Many people use these tools without a label.)", ""]
+                "(Many people use these tools without a label.)", *([SHALLOW] if s["shallow"] else []), ""]
         return "\n".join(out)
     others = s["other"]["commits"] > 0
     out += ["  \"Reworked\": within 30 days, later commits deleted 30% or more of the code lines the commit added",
-            "  (in a folder's row: of the lines it added in that folder).", "",
+            "  (in a folder's row: of the lines it added in that folder). `aimpg repo` also counts docs and config lines in",
+            "  the same commits, so its rate can differ a little.", "",
             f"  Whole repo, AI-labelled   {_rate(s['labelled'])}"]
     out += [f"  Whole repo, other         {_rate(s['other'])}"] if others else []
     out += [""]

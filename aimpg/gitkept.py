@@ -159,7 +159,7 @@ def load_commits(repo: str, since: float, until: float | None = None, *, refs: l
     if until is not None:
         args.append(f"--until={int(until)}")
     if refs is None:
-        args.append("--all")
+        args += ["--exclude=refs/notes/*", "--all"]  # git notes are commits too, but nobody's work
         if reflog:
             args.append("--reflog")
     else:

@@ -14,7 +14,8 @@ with the same call_id. Commits made by hand are still matched by the fuzzy tier.
 
 Codex token usage is mapped onto the same buckets as Claude Code:
     fresh_in = input − cached − cache_write · cache_read = cached
-    cache_write = cache_write_input · output = output + reasoning (generated text)
+    cache_write = cache_write_input · output = output_tokens, which
+    already includes reasoning (on real files total_tokens is always input + output)
 """
 
 from __future__ import annotations
@@ -113,7 +114,8 @@ def parse_codex(files: Iterable[Path]) -> ParseResult:
                         cached = _tokens(usage, "cached_input_tokens")
                         written = _tokens(usage, "cache_write_input_tokens")
                         total_in = _tokens(usage, "input_tokens")
-                        output = _tokens(usage, "output_tokens") + _tokens(usage, "reasoning_output_tokens")
+                        _tokens(usage, "reasoning_output_tokens")  # checked for shape only: output_tokens already includes them
+                        output = _tokens(usage, "output_tokens")
                     except (TypeError, ValueError, OverflowError):
                         stats["skipped_requests"] = stats.get("skipped_requests", 0) + 1
                         continue

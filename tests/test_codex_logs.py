@@ -29,7 +29,7 @@ def test_token_counts_map_to_usage_buckets(tmp_path):
     assert len(p.requests) == 2
     r = p.requests[0]
     assert r.session_id == "codex:S1" and r.model == "gpt-6-luna" and r.cwd == "/repo"
-    assert (r.usage.fresh_in, r.usage.cache_write, r.usage.cache_read, r.usage.output) == (1352, 500, 11008, 105)
+    assert (r.usage.fresh_in, r.usage.cache_write, r.usage.cache_read, r.usage.output) == (1352, 500, 11008, 5)  # the 100 reasoning tokens are part of the output count, not extra
     assert p.versions == {"codex 0.159.2": 1}
 
 
