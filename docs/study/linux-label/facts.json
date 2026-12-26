@@ -1,13 +1,13 @@
 {
  "repo": "torvalds__linux.git",
- "from": 1767290044.20119,
- "to": 1798221244.20119,
- "commits": 101376,
- "credited": 6877,
- "people": 8250,
- "people_crediting": 1004,
+ "from": 1767253841.6479092,
+ "to": 1798271441.6479092,
+ "commits": 101386,
+ "credited": 6989,
+ "people": 8251,
+ "people_crediting": 1035,
  "tools": {
-  "other AI": 2333,
+  "other AI": 2445,
   "claude": 2211,
   "codex": 655,
   "copilot": 638,
@@ -19,52 +19,52 @@
  },
  "months": {
   "2026-01": [
-   6041,
+   6051,
    6
   ],
   "2026-02": [
    5240,
-   7
+   8
   ],
   "2026-03": [
    8761,
-   52
+   81
   ],
   "2026-04": [
    6806,
-   180
+   182
   ],
   "2026-05": [
    8745,
-   580
+   589
   ],
   "2026-06": [
    7933,
-   697
+   698
   ],
   "2026-07": [
    10215,
-   854
+   869
   ],
   "2026-08": [
    7856,
-   842
+   860
   ],
   "2026-09": [
    12021,
-   2137
+   2166
   ],
   "2026-10": [
    10083,
-   1144
+   1148
   ],
   "2026-11": [
    12466,
-   263
+   265
   ],
   "2026-12": [
    5209,
-   115
+   117
   ]
  },
  "shallow": true,
@@ -72,34 +72,34 @@
   "start": 1791504000.0,
   "end": 1792540800.0,
   "days_after": 30,
-  "people": 196,
-  "stopped": 156,
-  "share_before": 0.514,
+  "people": 197,
+  "stopped": 157,
+  "share_before": 0.515,
   "share_after": 0.079,
   "earlier": [
    {
-    "people": 106,
-    "stopped": 32,
-    "share_before": 0.545,
-    "share_after": 0.543
+    "people": 110,
+    "stopped": 36,
+    "share_before": 0.547,
+    "share_after": 0.54
    },
    {
-    "people": 119,
-    "stopped": 41,
-    "share_before": 0.543,
-    "share_after": 0.504
+    "people": 121,
+    "stopped": 43,
+    "share_before": 0.544,
+    "share_after": 0.503
    },
    {
-    "people": 96,
-    "stopped": 42,
+    "people": 97,
+    "stopped": 43,
     "share_before": 0.549,
-    "share_after": 0.528
+    "share_after": 0.529
    },
    {
-    "people": 81,
+    "people": 83,
     "stopped": 40,
-    "share_before": 0.561,
-    "share_after": 0.513
+    "share_before": 0.562,
+    "share_after": 0.514
    },
    {
     "people": 80,
@@ -108,22 +108,22 @@
     "share_after": 0.489
    },
    {
-    "people": 77,
+    "people": 78,
     "stopped": 29,
-    "share_before": 0.458,
+    "share_before": 0.459,
     "share_after": 0.502
    },
    {
-    "people": 66,
+    "people": 68,
     "stopped": 20,
-    "share_before": 0.378,
-    "share_after": 0.521
+    "share_before": 0.38,
+    "share_after": 0.522
    },
    {
-    "people": 47,
-    "stopped": 17,
-    "share_before": 0.437,
-    "share_after": 0.504
+    "people": 48,
+    "stopped": 18,
+    "share_before": 0.438,
+    "share_after": 0.503
    }
   ]
  }
