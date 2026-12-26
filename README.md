@@ -2,7 +2,17 @@
 
 **Miles per gallon for AI coding.** Your AI bill tells you what you spent. aimpg tells you what you got for it: what each change cost that shipped and was still there 30 days later.
 
-![aimpg in one minute: why it exists, what it does, and what a study of 60 open-source projects found](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-explainer.gif)
+```bash
+uvx aimpg report --demo   # a sample, from made-up data
+uvx aimpg report          # yours, from the Claude Code and Codex logs already on your machine
+```
+```
+WORKING CHANGES (commits that shipped and lasted 30 days)
+  8 of 9 judged commits are working changes (89%) · 0 reverted · 1 reworked · 0 never shipped
+  Cost per working change: $1.44  (AI spend on judged commits ÷ working changes)
+  Waste ratio: 23% of that AI spend went into work that didn't last
+```
+*(From the demo.)* Free, open source, and nothing is uploaded.
 
 ## Why
 
@@ -15,7 +25,8 @@
 | Your question | Command | What it reads |
 |---|---|---|
 | What did my AI coding cost (money, energy, CO₂), and how much of that work lasted? | `uvx aimpg report` | The Claude Code, Codex or Cursor usage already on your machine |
-| Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
+| Did my plan's limit shrink, or did I use more? | `uvx aimpg limits` | The limit percentages Codex logs, and Claude Code's once `aimpg live` is installed |
+| Would a cheaper model or another setup do the same job on my code? | `uvx aimpg replay select .` | Your own past commits, redone in a sandbox and judged by your tests (needs an API key; about $0.10–0.30 a run) |
 | Does the AI-labelled work in this repo hold up as well as the rest? | `uvx aimpg repo` | Git history only: no logs, no model |
 | Did changing CLAUDE.md or AGENTS.md change how long the AI's work lasts? | `uvx aimpg rules` | Git history only: no logs, no model |
 | In which folders is the AI's work redone most, and which commits lost the most? | `uvx aimpg where` | Git history only: no logs, no model |
@@ -24,23 +35,20 @@
 
 Everything runs on your machine. Nothing is uploaded.
 
-
-```bash
-uvx aimpg report          # your receipt, from the Claude Code / Codex logs on your machine
-uvx aimpg report --demo   # no logs? a sample receipt from made-up data
-uvx aimpg repo            # in any git repo: do AI-labelled commits last as long as the rest?
-```
+`uvx` comes with [uv](https://docs.astral.sh/uv/getting-started/installation/) and runs aimpg without installing it. Without uv: `pipx install aimpg` or `pip install aimpg` (Python 3.10 or newer), then type `aimpg` where this page says `uvx aimpg`.
 
 ## What we have measured so far
 
 - **[Report No. 1: what AI coding costs per solved task](https://kumarganduri.github.io/aimpg-scoreboard/report-1/)**: 984 pre-registered reruns of 56 real commits. Haiku 5.5 was about 6× cheaper per solved task than Sonnet 5.5 while solving almost as much, and starting a fresh session for the next task cost 13% more than continuing.
 - **[Field study: do AI-labelled commits last?](https://kumarganduri.github.io/aimpg-scoreboard/ai-labels/)** In 60 popular open-source projects, 41,342 commits labelled as AI-written were rewritten 0.93 times as often as the 129,679 other commits: about the same. It does not show that AI-written code is as good as human-written code; labels are voluntary.
 
+- **[What happened when Linux dropped its AI label](https://github.com/kumarganduri/aimpg/tree/main/docs/study/linux-label)** In September 2026, 18% of Linux commits said AI helped. In November, after the label was dropped, 5% did. Of 201 people who had been saying so, 142 did not say it once in the month after. It does not show that they stopped using AI.
+
 **What should Report No. 2 test?** [Suggest a setup or a claim to check](https://github.com/kumarganduri/aimpg/discussions/2).
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.15.1` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.16.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -57,14 +65,13 @@ WHAT WOULD HAVE SAVED THE MOST (measured on your logs; upper bounds that overlap
   1. Use a mid-size model for routine work: up to 17% less energy, $408
      95% of your AI energy ran on the largest models (Opus/Fable class).
      → Try Sonnet for routine fixes; check it's good enough on your own commits with `aimpg replay` (model picker).
-
-WORKING CHANGES (commits that shipped and lasted 30 days)
-  Available on 2026-10-13: aimpg is keeping your history so it can tell.
 ```
 
-*(Real output from the author's last 30 days.)*
+*(Real output from the author's first 30 days, October 2026. Working changes appear once commits are 30 days old, as in the demo above.)*
 
 ## What you can do with it
+
+![aimpg in one minute: why it exists, what it does, and what a study of 60 open-source projects found](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-explainer.gif)
 
 ![aimpg: your receipt, the live status line, and Report No. 1's findings](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-clip.gif)
 
@@ -107,7 +114,7 @@ haiku           8/10            $0.38  3.3–28.0 Wh ≈ <1–1.6 full phone cha
 
 Use sonnet: it solved 100% of tasks (best: 100%) at 3.1x lower cost per solved task than haiku.
 ```
-*(Real result on the author's Legwork repo, 10 commits per model, $7.56 total.)* **The cheapest model per token was the most expensive per task:** Haiku needed about 38 requests and 2.5 minutes per task, where Sonnet needed 7 requests and 25 seconds. Sonnet was cheapest on 9 of the 10 commits.
+*(Real result on the author's Legwork repo, 10 commits per model, $7.56 total.)* **The cheapest model per token was the most expensive per task:** Haiku needed about 38 requests and 2.5 minutes per task, where Sonnet needed 7 requests and 25 seconds. Sonnet was cheapest on 9 of the 10 commits. In [Report No. 1](https://kumarganduri.github.io/aimpg-scoreboard/report-1/), across 56 commits from other projects, it was the other way round: Haiku was about 6× cheaper per solved task. That is the reason to test on your own code.
 
 It re-does your real past commits with each model in a locked sandbox, and **your own tests decide** what counts as solved.
 
@@ -168,7 +175,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.15.1   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.16.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"
@@ -185,7 +192,7 @@ For a standard figure, `aimpg sci --json sci.json` reports your carbon intensity
 ```
   per million tokens         2.18–21 g CO₂e
   per AI-assisted commit     19.3–185 g CO₂e
-  per working change         available from 2026-10-13
+  per working change         once commits are 30 days old
 ```
 
 ### 8. See whether AI-labelled commits last in any repo (no logs needed)
@@ -269,6 +276,23 @@ Linux is the clearest case so far. The kernel dropped its `Assisted-by` line in 
 ```
 
 A credit is a line somebody, or their tool, wrote: fewer credits does not mean less AI. The report shows counts only and never names a person; `--share` writes a card with the totals, without the repo's name. [How this was measured](docs/study/linux-label/README.md).
+
+### 13. See what 1% of your plan's limit buys
+```bash
+aimpg limits
+```
+```
+  CODEX, weekly limit  (codex, plus plan)
+    02 Dec to 08 Dec     $4.10  ████████████████████  $3.98 to $4.23, from 34 points and 512 calls
+    16 Dec to 22 Dec     $2.02  ██████████            $1.98 to $2.07, from 48 points and 495 calls
+
+    1% bought 51% less work than in the window from 02 Dec to 08 Dec, on a similar mix of models.
+```
+*(Illustration, not real data.)* A subscription shows a percentage but not what a percent is worth, so "my plan got smaller" and "I used more" look the same. This divides the work done on your machine, at API list prices, by how far the limit moved. It gives a range, compares only windows with a similar mix of models, and calls a change only when the ranges don't touch.
+
+Codex logs a reading with every call, so past weeks work at once. Claude Code shows its percentages only to the status line, so they are saved from the day you run `aimpg live install`. `--evidence` writes a table to paste into a bug report, with no prompts, paths or repo names.
+
+**It can't see use elsewhere.** Another computer, or a chat app that shares the limit, makes 1% look as if it bought less. A rise during a break is left out for that reason, but use at the same time can't be told apart. So it never says a provider cut your plan.
 
 ## Privacy
 

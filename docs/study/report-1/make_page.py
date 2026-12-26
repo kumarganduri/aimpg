@@ -378,6 +378,10 @@ Fresh-session pairs: task 1 in a session, then task 2 either continued or starte
 </ul></li>
 <li><b>The ${pilot_usd:.2f} pilot found that Claude Code shows Haiku 5.5 runs at about 27× the published price.</b> Every run is priced from its tokens at the published prices. The author's Anthropic bill confirms those prices: billed at Claude Code's displayed rate, the {haiku[0]} Haiku runs would have cost about ${haiku[1]:.0f} instead of ${haiku[2]:.2f}, and the account balance shows no such charge. Claude Code's cost display for Haiku 5.5 (version 2.1.287) is wrong; the bill isn't.</li>
 <li><b>During the run, both accounts ran out of credit once.</b> Interrupted runs were redone. Codex's quota error was at first misread as aimpg's own failure, which wrongly excluded 2 commits; that was repaired before the analysis. The original file is published.</li>
+<li><b>Found on 26 December 2026: Codex's cost was counted too high.</b> OpenAI's output count already includes reasoning tokens, and aimpg
+added them a second time. The raw logs that would give the exact figure were not kept, but the error has a limit: corrected, Codex's cost per
+solved task was between 3% lower and 9% higher than Sonnet 5.5's (this page shows 9% higher). The result, "not shown", is the same across that
+range. The tokens and energy shown for Codex are also somewhat too high. No other setup is affected.</li>
 <li><b>Found in a review after the analysis: 10 of the 56 commits were written before the cutoff.</b> The rule says "authored on or after
 2026-07-01", but the selection compared the date each commit was <i>committed</i>. All 7 homebridge commits and 3 click commits were written
 in May or June and merged in July, so the models could have seen that code. Without those 10 commits, every result keeps its direction and its

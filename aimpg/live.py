@@ -279,6 +279,42 @@ def _read_stdin_json() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def limits_path() -> Path:
+    return LIVE_DIR / "limits.jsonl"
+
+
+def record_limits(data: dict, now: float | None = None) -> None:
+    """Save the plan-limit percentages Claude Code shows its status line: they are in no log, and `aimpg limits` needs them.
+    Percentages and reset times only. A line is added when a percentage has changed, at most a few hundred a week."""
+    limits = data.get("rate_limits")
+    if not isinstance(limits, dict):
+        return
+    path = limits_path()
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, f.seek(0, 2) - 4096))
+            tail = f.read().decode(errors="replace").splitlines()
+    except OSError:
+        tail = []
+    last: dict = {}
+    for line in tail:
+        try:
+            row = json.loads(line)
+            last[row["window"]] = (row["used"], row["resets"])
+        except (ValueError, KeyError, TypeError):  # the first line of the tail can be cut in half
+            continue
+    new = ""
+    for window in ("five_hour", "seven_day"):
+        w = limits.get(window)
+        used, resets = (w.get("used_percentage"), w.get("resets_at")) if isinstance(w, dict) else (None, None)
+        if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (used, resets)) and last.get(window) != (used, resets):
+            new += json.dumps({"ts": round(now or time.time(), 1), "window": window, "used": used, "resets": resets}) + "\n"
+    if new:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a") as f:
+            f.write(new)
+
+
 def run_statusline(previous: str | None = None) -> int:
     raw = sys.stdin.read()
     try:
@@ -295,6 +331,10 @@ def run_statusline(previous: str | None = None) -> int:
                 out.append(prev.stdout.rstrip("\n"))
         except (subprocess.TimeoutExpired, OSError):
             pass
+    try:
+        record_limits(data)
+    except OSError:  # a full or read-only disk must not cost the user their status line
+        pass
     session, transcript = data.get("session_id"), data.get("transcript_path")
     if session and transcript:
         state = update(SessionState.load(session), Path(transcript))

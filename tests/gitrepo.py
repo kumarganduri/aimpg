@@ -22,7 +22,7 @@ class Repo:
     def git(self, *args: str, when: float | None = None) -> str:
         env = dict(os.environ)
         if when is not None:
-            stamp = f"@{int(when)} +0000"
+            stamp = f"@{int(when)} {time.strftime('%z', time.localtime(when))}"  # made on this machine's clock, as a real commit is
             env.update(GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp)
         return subprocess.run(
             ["git", "-C", str(self.path), *args], env=env, check=True, capture_output=True, text=True
