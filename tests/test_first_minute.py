@@ -76,7 +76,7 @@ def test_help_lists_each_command_once(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])
     first = [line.split()[0] for line in capsys.readouterr().out.splitlines() if line.startswith("  ") and line[2] != " " and not line.startswith(("  -", "  COMMAND"))]  # the same on every Python version
-    assert len(first) == len(set(first)) == 17 and "limits" in first
+    assert len(first) == len(set(first)) == 18 and "limits" in first
 
 
 def test_a_script_notices_when_there_was_nothing_to_export(tmp_path):

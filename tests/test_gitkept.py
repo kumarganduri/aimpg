@@ -130,3 +130,21 @@ def test_record_separator_in_a_file_does_not_split_commits(repo):
     assert next(c for c in commits if c.sha == fixture).files == {"data.txt": (2, 0)}
     _, _, status = classify(repo)  # no GitError from `git show <garbage>`
     assert status[sha] is Status.KEPT
+
+
+def test_a_users_diff_settings_and_odd_file_names_change_nothing(tmp_path):
+    body = "first line of the file\n++ a line that starts with pluses\n-- a comment in SQL\n"
+    names = ("café.py", "a b/c.py", "plain.sql")
+    for i, settings in enumerate(((), (("diff.noprefix", "true"),), (("diff.mnemonicPrefix", "true"), ("diff.dstPrefix", "new/")), (("diff.up.textconv", "tr a-z A-Z <"), ("diff.external", "false")))):
+        repo = Repo(tmp_path / f"r{i}")
+        for key, value in settings:
+            repo.git("config", key, value)
+        (repo.path / ".git" / "info").mkdir(exist_ok=True)
+        (repo.path / ".git" / "info" / "attributes").write_text("*.sql diff=up\n")
+        repo.commit({n: body for n in names}, "add", days_ago(3))
+        repo.commit({"plain.sql": "first line of the file\n"}, "trim", days_ago(2))
+        commits = {c.subject: c for c in load_commits(str(repo.path), days_ago(60))}
+        lines = {"first line of the file", "++ a line that starts with pluses", "-- a comment in SQL"}
+        assert commits["add"].added == {n: lines for n in names}
+        assert commits["add"].files == {n: (3, 0) for n in names}
+        assert commits["trim"].removed == {"plain.sql": lines - {"first line of the file"}}

@@ -154,7 +154,8 @@ def load_commits(repo: str, since: float, until: float | None = None, *, refs: l
 
     Defaults to `--all --reflog` so amended/rebased-away commits are still found.
     """
-    args = ["log", "-p", "--no-color", "--no-renames", "--unified=0",
+    # Said in full, so a user's own diff settings (noprefix, textconv, an external diff tool) cannot change what is read
+    args = ["-c", "core.quotePath=false", "log", "-p", "--no-color", "--no-renames", "--unified=0", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
             f"--format={_REC}%H{_FLD}%ct{_FLD}%ae{_FLD}%s", f"--since={int(since)}"]
     if until is not None:
         args.append(f"--until={int(until)}")
@@ -171,20 +172,27 @@ def _parse_patch_log(text: str) -> list[Commit]:
     commits: list[Commit] = []
     commit: Commit | None = None
     current: str | None = None
+    header = False  # between "diff --git" and the first "@@": the only place where ---/+++ name files
     for line in text.split("\n"):
-        header = _HEADER.fullmatch(line) if line.startswith(_REC) else None
-        if header:
-            sha, ts, email, subject = header.groups()
+        start = _HEADER.fullmatch(line) if line.startswith(_REC) else None
+        if start:
+            sha, ts, email, subject = start.groups()
             commit = Commit(sha=sha, ts=float(ts or 0), subject=subject, author_email=email.lower())
             commits.append(commit)
-            current = None
+            current, header = None, False
         elif commit is None:
             continue
         elif line.startswith("diff --git "):
-            current = line.split(" b/", 1)[-1]
+            # No renames, so both names are the same: "a/NAME b/NAME". Halving it is right even when NAME holds " b/".
+            both = line[len("diff --git "):]
+            half = both[2:(len(both) - 1) // 2]
+            current = half if both == f"a/{half} b/{half}" else both.split(" b/", 1)[-1]
             commit.files.setdefault(current, (0, 0))
-        elif current is None or line.startswith(("+++", "---")):
+            header = True
+        elif current is None:
             continue
+        elif header:
+            header = not line.startswith("@@")
         elif line.startswith("+"):
             a, d = commit.files[current]
             commit.files[current] = (a + 1, d)
