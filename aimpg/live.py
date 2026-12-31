@@ -196,6 +196,7 @@ def _refresh_in_background() -> None:
             [sys.executable, "-m", "aimpg.live", "refresh-baseline"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True,
+            cwd=Path(__file__).resolve().parent.parent,  # python -m looks for modules in the current folder first, and that is somebody's project
         )
     except OSError:
         pass
