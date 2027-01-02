@@ -848,6 +848,19 @@ def test_uninstall_leaves_a_neighbour_alone(tmp_path):
     assert json.loads(f.read_text()) == {"hooks": {"Stop": [{"hooks": [mine]}]}}
 
 
+def test_no_hooks_where_no_notification_could_appear(tmp_path, monkeypatch):
+    from aimpg import live
+
+    assert n.no_notifier("darwin", lambda _: None) == "" == n.no_notifier("linux", lambda _: "/usr/bin/notify-send")
+    assert "libnotify-bin" in n.no_notifier("linux", lambda _: None) and "macOS and Linux" in n.no_notifier("win32", lambda _: None)
+    f = tmp_path / "settings.json"
+    f.write_text("{}")
+    monkeypatch.setattr(live, "launcher", lambda: (["aimpg"], ""))
+    monkeypatch.setattr(n, "_knows_hook", lambda exe: True)
+    monkeypatch.setattr(n, "no_notifier", lambda: "No way to tell you.")
+    assert n.install(f, confirm=lambda _: "y") == "No way to tell you. Nothing changed." and f.read_text() == "{}"
+
+
 def test_settings_in_an_odd_shape(tmp_path, monkeypatch):
     from aimpg import live
 

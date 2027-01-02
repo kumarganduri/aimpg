@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import statistics
 import subprocess
 import sys
@@ -1589,6 +1590,16 @@ def _span(seconds: float) -> str:
 
 # ------------------------------------------------------------------ one notification, when it matters
 
+def no_notifier(platform: str = "", which=shutil.which) -> str:
+    """Why notifications could never appear on this computer, or "" when they can."""
+    platform = platform or sys.platform
+    if platform == "darwin" or (platform.startswith("linux") and which("notify-send")):
+        return ""
+    if platform.startswith("linux"):
+        return "Notifications need the program notify-send, and it is not on this computer (Debian and Ubuntu: sudo apt install libnotify-bin). aimpg now itself works without it."
+    return "Notifications work on macOS and Linux only. aimpg now itself works without them."
+
+
 def notify(title: str, text: str, run=subprocess.run) -> bool:
     if sys.platform == "darwin":  # the words go in as arguments, never as script
         argv = ["osascript", "-e", "on run argv", "-e", "display notification (item 1 of argv) with title (item 2 of argv)", "-e", "end run", text, title]
@@ -1722,6 +1733,8 @@ def install(settings: Path | None = None, remove: bool = False, confirm=input, e
             return note
         if not _knows_hook(exe):  # an older aimpg would answer every hook with an error
             return f"The aimpg at {exe[0]} is too old for this. Run: uv tool upgrade aimpg. Nothing changed."
+        if why := no_notifier():  # installed and silent for ever is worse than not installed
+            return f"{why} Nothing changed."
         if note:
             print(note)
     for event, only in HOOKS:
