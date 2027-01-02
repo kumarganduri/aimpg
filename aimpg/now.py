@@ -469,15 +469,21 @@ def kind_of(ask: str) -> tuple[str, str | None]:
     return next(((name, line) for name, rx, line in KINDS if rx.search(ask)), ("something else", None))
 
 
-def _held(calls: dict, began: set, now: float, sure: bool = False, hooks: object = ()) -> list[dict]:
+def _only_waits(call: dict) -> bool:
+    """A command that is long because it only waits. Claude Code does not always note when a command begins, so for these its
+    silence does not mean that they want a permission: of 9 that were silent, 3 did."""
+    return bool(_WAITS.search(bare(str(call["input"].get("command") or ""))))
+
+
+def _held(calls: dict, began: set, now: float, sure: bool = False) -> list[dict]:
     """The calls that wait for a permission: not answered, and never begun although others in this file were noted as they began.
 
     If anything else in the same turn has begun and not ended, they may only be queued behind that."""
     if not began or any(c["id"] in began or (c["name"] in _NO_START and c["name"] not in _QUICK) for c in calls.values()):
         return []
     waiting = [c for c in calls.values() if c["name"] not in _QUICK]
-    if not sure and all(c["id"] not in hooks and _WAITS.search(bare(str(c["input"].get("command") or ""))) for c in waiting):
-        return []  # Claude Code does not always note when a command begins, and these are long because they only wait
+    if not sure and all(_only_waits(c) for c in waiting):
+        return []
     return waiting if waiting and now - waiting[0]["at"] >= NOT_STARTED else []
 
 
@@ -493,7 +499,8 @@ def _permission(call: dict, more: int = 0) -> str:
 
 
 def asked_by_hook(rows: list[dict]) -> dict[str, tuple[float, str]]:
-    """Calls that a hook, and not Claude Code itself, wanted a permission for: when, and the reason the hook gave."""
+    """Calls that a hook, and not Claude Code itself, wanted a permission for: when, and the reason the hook gave. Claude Code
+    writes this down only after you have answered, so it says nothing about a call that still waits."""
     out = {}
     for r in rows:
         a = r.get("attachment") if r.get("type") == "attachment" else None
@@ -648,11 +655,9 @@ def claude_session(path: Path, now: float, asked: bool = False) -> Session | Non
         asked = pending["input"].get("questions")
         first = asked[0] if isinstance(asked, list) and asked and isinstance(asked[0], dict) else {}
         s.kind, s.text = "asks", clean(str(first.get("question") or "It wants you to approve its plan."), 220)
-    elif held := _held(calls, began, now, asked, hooks := asked_by_hook(rows)):
+    elif held := _held(calls, began, now, asked):
         s.kind, s.since, s.text = "asks", held[0]["at"], _permission(held[0], len(held) - 1)
         s.extra["permission"] = [c["id"] for c in held]
-        if why := next((hooks[c["id"]][1] for c in held if c["id"] in hooks), None):
-            s.extra["hook"] = why
     elif error:
         s.kind, s.text = "stopped", clean(text) or "It hit an error."
     elif asking:
@@ -669,6 +674,8 @@ def claude_session(path: Path, now: float, asked: bool = False) -> Session | Non
             s.extra["left"] = _in_a_line(left)
     elif now - s.since > QUIET:
         s.kind, s.text = "stopped", "It went quiet in the middle: closed, waiting for a permission, or on a very long command."
+    elif began and now - s.since >= NOT_STARTED and (call := next((c for c in calls.values() if c["id"] not in began and _only_waits(c)), None)):
+        s.text = f"waiting: a command that only waits, or one that wants your permission: {_label(call['input'])}"
     else:
         s.text = clean(text) if text else ""
     return s
@@ -1020,8 +1027,6 @@ def render(sessions: list[Session], state: dict, now: float, everything: bool = 
     words = {"asks": "asks you", "stopped": "stopped", "finished": "finished"}
     for i, s in enumerate(need if everything else need[:SHOW], 1):
         out += ["", f"{i:>2}  {_name(s)}  ·  {words[s.kind]}, {ago(now - s.since)}" + (" ago" if now - s.since >= 60 else ""), f"    {s.text}"]
-        if s.extra.get("hook"):
-            out.append(f"    A hook asks, not Claude Code: {s.extra['hook']}")
         if s.extra.get("left") and s.extra["left"] not in s.text:
             out.append(f"    Left for you: {s.extra['left']}")
         facts = []
@@ -1669,8 +1674,6 @@ def catch_up(s: Session, now: float, run=subprocess.run) -> str:
         out += ["", "Since then", *(f"  {d}" for d in did)]
     if got["said"].strip():
         out += ["", "It says", *(f"  {line}" for line in _lines(got["said"], 8) if s.kind != "asks" or line != s.text)]
-    if got["wants"] and s.extra.get("hook"):
-        out += ["", f"A hook asks, not Claude Code: {s.extra['hook']}"]
     for call in got["wants"]:
         out += ["", _permission(call), *(f"  {line}" for line in asked_for(call))]
     if s.kind == "asks" and not got["wants"]:

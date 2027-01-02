@@ -148,16 +148,14 @@ def test_a_repeated_record_is_not_done_twice(chat):
 
 
 @pytest.mark.parametrize("command", ["sleep 280; tail log", "until grep -q '^exit' log; do sleep 5; done", "while ! test -s x; do sleep 2; done", "gh run watch 12 --exit-status", "gh pr checks 7 --watch"])
-def test_a_command_that_only_waits_is_not_taken_for_a_permission(chat, command):
+def test_a_command_that_only_waits_is_not_taken_for_a_permission(home, chat, command):
     chat.you("go").uses("Bash", command="ls")
     begins(chat, "toolu_1")
     chat.uses("Bash", result=None, command=command)
     assert chat.now(100).kind == "working"
     assert n.claude_session(chat.path, chat.t + 100, asked=True).kind == "asks"  # Claude Code itself said that it asks
-    with chat.path.open("a") as f:  # or a hook did
-        said = json.dumps({"hookSpecificOutput": {"permissionDecision": "ask", "permissionDecisionReason": "careful"}})
-        f.write(json.dumps({"type": "attachment", "timestamp": iso(chat.t), "attachment": {"type": "hook_success", "hookEvent": "PreToolUse", "toolUseID": "toolu_3", "stdout": said}}) + "\n")
-    assert chat.now(100).kind == "asks"
+    assert "only waits, or one that wants your permission" in chat.now(100).text  # the file does not say which
+    assert "only waits" in n.render([chat.now(100)], {}, chat.t + 100)
 
 
 def test_sleep_inside_real_work_still_asks(chat):
@@ -1574,17 +1572,6 @@ def hook_says(chat, i, decision="ask", reason="[guard] Destructive: recursive de
     out = json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}})
     with chat.path.open("a") as f:
         f.write(json.dumps({"type": "attachment", "attachment": {"type": "hook_success", "hookEvent": "PreToolUse", "toolUseID": i, "stdout": out, **more}, "timestamp": iso(chat.t)}) + "\n")
-
-
-def test_it_says_when_a_hook_asks_and_why(home):
-    chat = Chat(home / "projects").you("go").uses("Bash", command="ls")
-    begins(chat, "toolu_1")
-    chat.uses("Bash", result=None, command="rm -rf build")
-    assert "hook" not in chat.now(100).extra  # Claude Code itself asks
-    hook_says(chat, f"toolu_{chat.k - 1}", reason="Recursive\x1b[31m delete.")
-    s = chat.now(100)
-    assert s.kind == "asks" and "\x1b" not in s.extra["hook"]
-    assert "A hook asks, not Claude Code: Recursive" in n.render([s], {}, chat.t + 100) and "A hook asks, not Claude Code: Recursive" in n.catch_up(s, chat.t + 100)
 
 
 @pytest.mark.parametrize("stdout", ["not json permissionDecision", '["permissionDecision"]', '{"hookSpecificOutput": ["permissionDecision"]}', '{"hookSpecificOutput": {"permissionDecision": "allow"}}', None, 7])

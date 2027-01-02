@@ -87,7 +87,7 @@ aimpg now leave        # before you walk away: what will stand still without you
 aimpg now away         # you slept, they worked: what every session did while you were gone
 aimpg now todo         # the jobs your agents left for you: "press Sync on that page"; todo 1 2 ticks two of them off
 aimpg now done 1       # clear it, until something new happens there
-aimpg now install      # one notification when an answer, an error or a permission has waited two minutes for you, and one more when you return to your Mac (Claude Code; on Linux it needs notify-send)
+aimpg now install      # one notification when an answer, an error or a permission has waited two minutes for you, one when an agent's own background job is not back after 45 minutes, and one more when you return to your Mac (Claude Code; on Linux it needs notify-send)
 ```
 
 You start a few agents, and then you become their pager: "is it done?", "let me know when it's done". `aimpg now` answers for all your Claude Code and Codex sessions at once: which one asks you something, and what; which one stopped halfway; which finished. It also shows whether the tests ran after the last edit (for Codex in sessions saved in its newer format, which keeps whole commands), and for Claude Code which one is stuck on a permission. Sessions a script started, such as `codex exec` or `claude -p`, are left out. For the ones still working it shows how long that usually takes in that folder. A question stays on the list until you answer or clear it, for up to 30 days: of 510 questions the author's agents asked, 13 waited more than a day, most of them four to six.
