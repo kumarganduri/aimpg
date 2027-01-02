@@ -1,5 +1,6 @@
 """Escape tests: run real commands inside the replay sandbox (macOS Seatbelt or Linux bubblewrap)."""
 
+import os
 import socket
 from pathlib import Path
 
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.skipif(not sandbox.available(), reason=str(sandbox.unav
 
 @pytest.fixture
 def layout(tmp_path):
-    root = sandbox.TMP / f"aimpg-test-{tmp_path.name}"
+    root = sandbox.TMP / f"aimpg-test-{os.getpid()}-{tmp_path.name}"
     run_a, run_b = root / "runA", root / "runB"
     for d in (run_a / "work", run_a / "cfg", run_b / "work"):
         d.mkdir(parents=True)
@@ -61,7 +62,7 @@ def test_the_profile_file_itself_is_unreadable(layout):
 
 
 def test_writes_outside_workdir_never_reach_the_host(layout):
-    outside = sandbox.TMP / "aimpg-escape-probe.txt"
+    outside = sandbox.TMP / f"aimpg-escape-probe-{os.getpid()}.txt"
     sh(f"echo x > {outside}", layout)  # Linux: lands in a private /tmp that vanishes
     assert not outside.exists()
     assert sh(f"echo x > {Path.home()}/aimpg-escape-probe.txt", layout).returncode != 0

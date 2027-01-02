@@ -49,7 +49,7 @@ Everything runs on your machine. Nothing is uploaded.
 
 **New here? [aimpg in 5 minutes](https://kumarganduri.github.io/aimpg-scoreboard/start/)** walks you from install to your first numbers, the live status line, and your team's GitHub Action, with copy buttons for every command.
 
-**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.17.1` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
+**Using it as a GitHub Action?** Add `uses: kumarganduri/aimpg@v0.18.0` to a workflow and every pull request shows its AI cost, and every week your team's cost per working change. Copy the workflow from [Team numbers, without a server](https://github.com/kumarganduri/aimpg#6-team-numbers-without-a-server).
 
 ```
 YOUR AI CODING
@@ -75,6 +75,28 @@ WHAT WOULD HAVE SAVED THE MOST (measured on your logs; upper bounds that overlap
 ![aimpg in one minute: why it exists, what it does, and what a study of 60 open-source projects found](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-explainer.gif)
 
 ![aimpg: your receipt, the live status line, and Report No. 1's findings](https://raw.githubusercontent.com/kumarganduri/aimpg/main/docs/aimpg-clip.gif)
+
+### Every day: what needs you?
+
+```bash
+aimpg now              # every session on this machine: what it asks, whether it was tested, what is still running
+aimpg now 1            # catch up on the first one: what you said, what it did since, what it wants
+aimpg now open 1       # go to it
+aimpg now next         # or skip the list: go to the next session that needs you, caught up; again for the one after
+aimpg now leave        # before you walk away: what will stand still without you
+aimpg now away         # you slept, they worked: what every session did while you were gone
+aimpg now todo         # the jobs your agents left for you: "press Sync on that page"; todo 1 2 ticks two of them off
+aimpg now done 1       # clear it, until something new happens there
+aimpg now install      # one notification when an answer, an error or a permission has waited two minutes for you, and one more when you return to your Mac (Claude Code)
+```
+
+You start a few agents, and then you become their pager: "is it done?", "let me know when it's done". `aimpg now` answers for all your Claude Code and Codex sessions at once: which one asks you something, and what; which one stopped halfway; which finished. For Claude Code it also shows which one is stuck on a permission, and whether the tests ran after the last edit. For the ones still working it shows how long that usually takes in that folder. A question stays on the list until you answer or clear it, for up to 30 days: of 510 questions the author's agents asked, 13 waited more than a day, most of them four to six.
+
+`aimpg now 1` saves you scrolling back: your last message and the question it answered, the files changed and how many are not committed, commits and how many are only on your computer, pull requests, the tests, and what it wants now. If it wants a permission, you see everything it would do: the whole command, or the exact text of an edit, and whether it would run outside the sandbox. Test results are read from what the tests printed, because `pytest | tail` reports success even when tests fail: on the author's machine about one test run in five failed that way. Tests that ran in the background count once a later step has read their result.
+
+It gets better with use. Beside a question it shows how you answered others like it, and when you have said yes at least ten times to something harmless, such as committing locally, and never anything else, it offers one sentence for your `CLAUDE.md` that settles it. It never offers that for publishing, merging, deleting or spending. `aimpg now --week` shows how quickly you came back to finished work, and how long agents stood still waiting for a permission: 49 hours in the two weeks to 1 January 2027 for the author, added up over all sessions, or 32 by the clock; one session waited 13 hours in one night. When it was a hook that asked, an extra check you or a tool added to Claude Code, it says so, with the hook's own reason, how often it asked and how often you said yes. When most of the commands that waited have something in common, it says what, with a sentence for your `CLAUDE.md` that asks the agent to work differently and allows nothing new. For the author it was `rm` inside a longer command: in 23 of 42 commands that waited, and in 4% of all commands. Once the sentence is in your `~/.claude/CLAUDE.md`, it compares the week before with the time since, so you can see whether it helped. It does the same for messages that only keep an agent moving: how many were a yes, "keep going" or "is it done?", and how many of those came after an agent stopped without asking anything. `aimpg now away` names the command that held each one up.
+
+It only reads. It never answers for you, keeps counts and times but no text and no folder names, and sends nothing. On the author's own sessions, in a period not used to build it, 81% of what it called a question got a yes or a no, and it caught 88% of all such decisions.
 
 ### 0. See it live while you work
 ```bash
@@ -176,7 +198,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: kumarganduri/aimpg@v0.17.1   # or pin a commit SHA: it runs with your repo token
+      - uses: kumarganduri/aimpg@v0.18.0   # or pin a commit SHA: it runs with your repo token
         with:
           mode: ${{ github.event_name == 'pull_request' && 'pr' || 'rollup' }}
           comment: "true"

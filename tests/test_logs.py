@@ -1,6 +1,6 @@
 import json
 
-from aimpg.logs import bash_paths, commit_cwd, iter_log_files, parse_logs
+from aimpg.logs import bash_paths, commit_cwd, commit_cwds, iter_log_files, parse_logs
 
 from conftest import assistant, bash_call, tool_result
 
@@ -155,6 +155,22 @@ class TestCommitCwd:
 
     def test_relative_cd(self):
         assert commit_cwd("cd sub && git commit -m x", "/repo") == "/repo/sub"
+
+    def test_cd_on_an_earlier_line(self):
+        assert commit_cwd("set -e\ncd /other\ngit add .\ngit commit -m x", "/repo") == "/other"
+        assert commit_cwd("cd /other; python3 - <<E\nprint(1)\nE\ngit commit -m 'a\nb'", "/repo") == "/other"
+
+    def test_folders_that_end(self):
+        assert commit_cwd("(cd /lib && git commit -m x)", "/repo") == "/lib"
+        assert commit_cwd("(cd /lib && make); git commit -m x", "/repo") == "/repo"
+        assert commit_cwd("pushd /lib && git commit -m x; popd", "/repo") == "/lib"
+        assert commit_cwd("pushd /lib; make; popd; git commit -m x", "/repo") == "/repo"
+
+    def test_text_for_another_program_is_not_a_command(self):
+        assert commit_cwd("cat > run.sh <<EOF\ncd /app\n./x\nEOF\ngit add . && git commit -m x", "/repo") == "/repo"
+
+    def test_every_commit(self):
+        assert commit_cwds("cd /a; git commit -m x; cd /b; git commit -m x", "/repo") == ["/a", "/b"]
 
     def test_dash_c(self):
         assert commit_cwd("git -C /other commit -m x", "/repo") == "/other"

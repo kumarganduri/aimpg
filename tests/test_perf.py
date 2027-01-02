@@ -5,6 +5,7 @@ parse time linearly to 500MB. Run with `pytest -m slow`.
 """
 
 import json
+import os
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -49,6 +50,11 @@ def fast_import_repo(path, n: int, start: float) -> list[float]:
     return times
 
 
+def cpu():
+    """Processor time of this process and of the git it starts: a busy computer must not look like slow code."""
+    return sum(os.times()[:4])
+
+
 def test_report_pipeline_fits_budget(tmp_path):
     now = time.time()
     start = now - 20 * DAY
@@ -68,12 +74,12 @@ def test_report_pipeline_fits_budget(tmp_path):
             fh.write(json.dumps(tool_result(f"t{i}", iso(ts + 1), session=f"s{i % 5}", cwd=cwd)) + "\n")
     size = log.stat().st_size
 
-    t0 = time.perf_counter()
+    t0 = cpu()
     parsed = parse_logs([log])
-    parse_s = time.perf_counter() - t0
-    t1 = time.perf_counter()
+    parse_s = cpu() - t0
+    t1 = cpu()
     result = attribute(parsed, now - 30 * DAY, now)
-    attribute_s = time.perf_counter() - t1
+    attribute_s = cpu() - t1
 
     projected = parse_s * (500e6 / size) + attribute_s
     print(f"\n{size / 1e6:.0f}MB parsed in {parse_s:.2f}s, attribute {attribute_s:.2f}s, projected 500MB report {projected:.1f}s")
