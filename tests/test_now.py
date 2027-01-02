@@ -1,5 +1,6 @@
 """aimpg now: what each session is waiting for, read from session files in the shape Claude Code and Codex write them."""
 import json
+import re
 import os
 import subprocess
 import sys
@@ -376,6 +377,11 @@ def test_a_restart_by_the_app_teaches_nothing_about_you(home):
     ("完成了！\n\n要合并吗？", "要合并吗？"),
     ("تم الإصلاح.\n\nهل أدمج التغييرات؟", "هل أدمج التغييرات؟"),
     ("なぜ？タイプミスでした。", None),  # asked and answered
+    ("完成了。\n\n**要合并到 main 吗？**", "要合并到 main 吗？"),
+    ("「mainにマージしますか？」", "「mainにマージしますか？」"),
+    ("要合并吗？？", "要合并吗？？"), ("本当に削除しますか！？", "本当に削除しますか！？"), ("要合并吗？😊", "要合并吗？"),
+    ("直しました。マージしますか？（はい／いいえ）", "マージしますか？"),
+    ("Fixed. Merge it? (yes/no)", "Merge it?"),
 ])
 def test_questions_in_other_scripts(text, asks):
     assert n.question(text) == asks
@@ -469,7 +475,7 @@ def test_away_says_what_codex_did(home):
 
 
 def test_codex_started_by_a_script_or_an_agent_is_not_waiting_for_you(home):
-    for i, meta in enumerate(({"source": "exec"}, {"source": "mcp"}, {"source": {"subagent": "review"}}, {"source": {"internal": "x"}}, {"source": None, "originator": "codex_exec"}, {"cwd": "/private/tmp/x/y"})):
+    for i, meta in enumerate(({"source": "exec"}, {"source": "mcp"}, {"source": {"subagent": "review"}}, {"source": {"internal": "x"}}, {"source": None, "originator": "codex_exec"}, {"thread_source": "subagent"}, {"thread_source": "guardian_review"}, {"cwd": "/private/tmp/x/y"})):
         assert n.codex_session(codex(home, [], name=f"000{i}", **meta), T0 + 960) is None, meta
     for i, meta in enumerate(({}, {"source": "vscode"}, {"source": {"custom": "x"}}, {"source": None})):
         assert n.codex_session(codex(home, [], name=f"001{i}", **meta), T0 + 960).kind == "asks", meta
@@ -480,6 +486,82 @@ def test_odd_codex_items_break_nothing(home):
     f = codex(home, [(10 + i, 1, item) for i, item in enumerate(odd)])
     s = n.codex_session(f, T0 + 960)
     assert s.kind == "asks" and "Shall I commit it?" in n.catch_up(s, T0 + 960)
+
+
+def test_a_message_that_only_begins_like_the_apps_is_yours(home, capsys):
+    from aimpg.cli import main
+
+    Chat(home / "projects", start=time.time() - 600).you("Something went wrong while you were working on the parser yesterday: it drops empty lines. Fix it.").says("Fixed. Shall I merge it?")
+    main(["now"])
+    assert "Shall I merge it?" in capsys.readouterr().out
+    assert not n.restarted({"type": "user", "message": {"content": "The app was quit while you were working, I closed it. Now drop the docs."}})
+    assert n.restarted({"type": "user", "message": {"content": "The app was quit while you were working. Please continue from where you left off. More."}})
+
+
+def test_the_hours_an_app_was_down_are_not_work(home):
+    c = Chat(home / "projects").you("go").uses("Bash", command="ls")
+    c.t += 36_000
+    c.you(APP_SAYS)
+    assert c.now(120).going == c.t
+    c.says("Done.")
+    assert not any(max(v, default=0) > 3600 for v in n.learn({"v": 1}, now=c.t)["took"].values())
+
+
+def test_interrupted_and_then_restarted_by_the_app_is_working(home):
+    c = Chat(home / "projects").you("go").uses("Bash", command="ls").you("[Request interrupted by user]")
+    assert c.now().kind == "stopped"
+    assert c.you(APP_SAYS).now().kind == "working"
+
+
+def test_next_promises_nothing_it_cannot_remember(home, capsys, monkeypatch):
+    from aimpg.cli import main
+
+    for i in "ab":
+        Chat(home / "projects", i, start=time.time() - 3600, cwd=f"/w/{i}").you("go").says("Shall I merge it?")
+    monkeypatch.setattr(n, "save_state", lambda state: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    main(["now", "next"])
+    assert "takes you on" not in capsys.readouterr().out
+    main(["now"])
+    assert capsys.readouterr().err.count("No space left") == 1
+
+
+def test_next_reaches_every_session_also_when_two_share_an_id(home, capsys):
+    from aimpg.cli import main
+
+    start = time.time() - 3600
+    for i, folder in enumerate("abc"):
+        Chat(home / "projects" / folder, "same" if i < 2 else "other", start=start + i * 60, cwd=f"/w/{folder}").you("go").says("Shall I merge it?")
+        # glob is */*.jsonl, so each gets a project folder of its own
+        (home / "projects" / folder / "-work-shop").rename(home / "projects" / f"p{folder}")
+    seen = ""
+    for _ in range(3):
+        main(["now", "next"])
+        seen += capsys.readouterr().out[0]
+    assert sorted(seen) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("ms", [10**22, 10**18, -5, float("nan"), "x", True])
+def test_an_impossible_time_in_a_codex_file_hides_nothing(home, ms):
+    f = codex(home, [(10, 1, changed("/w/api/a.py")), (20, 5, ran("pytest -q", "3 passed in 0.1s"))])
+    f.write_text(re.sub(r'"started_at_ms": \d+', lambda _: f'"started_at_ms": {json.dumps(ms)}', f.read_text()))
+    s = n.codex_session(f, T0 + 960)
+    assert (s.kind, s.tests) == ("asks", "passed")
+    assert OverflowError in n.BAD_FILE
+
+
+@pytest.mark.parametrize("out, status, tests", [("", "failed", "unclear"), ("", "in_progress", "unclear"), ("3 passed in 0.1s", "completed", "passed"), ("1 failed, 2 passed", "completed", "failed")])
+def test_codex_tests_without_an_exit_code(home, out, status, tests):
+    assert n.codex_session(codex(home, [(10, 1, changed("/w/api/a.py")), (20, 5, ran("pytest -q", out, None, status))]), T0 + 960).tests == tests
+
+
+@pytest.mark.parametrize("words", [["pwsh", "-Command", "pytest -q"], [r"C:\Windows\powershell.exe", "-NoProfile", "-Command", "pytest -q"], ["cmd.exe", "/c", "pytest -q"], ["bash", "-c", "pytest -q"], ["pytest", "-q"]])
+def test_codex_commands_in_every_shell(home, words):
+    assert n.codex_session(codex(home, [(10, 1, changed("/w/api/a.py")), (20, 5, {**ran("x", "3 passed in 0.1s"), "command": words})]), T0 + 960).tests == "passed"
+
+
+def test_away_sees_what_ended_while_you_were_gone(home):
+    f = codex(home, [(10, 600, ran("pytest -q", "1 failed, 2 passed in 0.1s", 1))])
+    assert "FAILED" in n.away([n.codex_session(f, T0 + 7300)], {"typed": [T0 + 110, T0 + 7200]}, T0 + 7300)
 
 
 def test_open(tmp_path, monkeypatch):

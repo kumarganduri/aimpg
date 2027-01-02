@@ -33,7 +33,7 @@ from urllib.parse import unquote
 
 from aimpg import codex_logs, logs
 
-BAD_FILE = (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError)  # one odd session must not hide the others
+BAD_FILE = (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError, OverflowError)  # one odd session must not hide the others
 
 STATE = Path.home() / ".aimpg" / "now.json"
 QUIET = 10 * 60  # a session in the middle of something that wrote nothing for this long has probably stopped
@@ -54,7 +54,7 @@ HABITS = 5  # raise it when learn() starts to keep something else
 SETTLED_AFTER = 10  # this many yeses, and no other answer, before offering to settle a question
 
 _NOT_TYPED = re.compile(r"^\s*(?:<(?:task-notification|command-|local-command|bash-)|\[SYSTEM NOTIFICATION|\[MESSAGE FROM NON-USER|\[Request interrupted|Another Claude session|This session is being continued|Caveat:|Base directory for this skill|Stop hook feedback|Tool loaded\.)", re.I)
-_BY_THE_APP = re.compile(r"^\W*(?:Something went wrong while you were working|The app was quit while you were working)", re.I)
+_BY_THE_APP = re.compile(r"^\W*(?:Something went wrong|The app was quit) while you were working\.\s*Please continue\b", re.I)
 _INTERRUPTED = re.compile(r"^\s*\[Request interrupted", re.I)
 _COMMAND = re.compile(r"<command-name>\s*(/[\w:.-]+)\s*</command-name>")
 _ITS_OWN = {"/clear", "/compact", "/model", "/config", "/cost", "/help", "/status", "/resume", "/login", "/logout", "/permissions", "/hooks", "/mcp", "/memory", "/fast", "/effort", "/exit", "/quit", "/context", "/usage", "/doctor", "/agents", "/theme", "/vim", "/rename", "/export", "/add-dir", "/ide"}
@@ -315,8 +315,11 @@ def question(text: str) -> str | None:
     end = re.sub(r"```.*?```", "", text, flags=re.S).strip()
     last = [p for p in re.split(r"\n\s*\n", end) if p.strip()][-2:]
     for back, paragraph in enumerate(reversed(last)):
-        parts = [s for s in re.split(r"(?<=[.!?؟])\s+|(?<=[。！？])\s*|\n+", paragraph) if s.strip()]
-        asks = [s for i, s in enumerate(parts) if re.search(r"[?？؟][\"'”’」』)）*_\s]*$", s) and ((not back and i == len(parts) - 1) or _TO_YOU.search(s))]  # "Why? A typo." is not for you
+        paragraph = re.sub(r"([。！？][。！？!?]*[\"'”’」』)）\]*_]*)", r"\1\n", paragraph)  # no space follows these
+        parts = [s for s in re.split(r"(?<=[.!?؟])\s+|\n+", paragraph) if s.strip()]
+        while len(parts) > 1 and re.fullmatch(r"\W*|\W*[(（][^()（）]{1,40}[)）]\W*", parts[-1]):
+            parts.pop()  # "Merge it? (yes/no)", "Merge it? 👍"
+        asks = [s for i, s in enumerate(parts) if re.search(r"[?？؟][!！]*[\"'”’」』)）*_\s]*$", s) and ((not back and i == len(parts) - 1) or _TO_YOU.search(s))]  # "Why? A typo." is not for you
         asks = asks or [s for s in parts if not back and _YOUR_WORD.search(s) and not re.match(r"\W*(?:nothing|none|no one)\b", s, re.I)]
         if asks:
             return clean(" ".join(asks), 320)  # two questions in one answer are two decisions
@@ -544,7 +547,8 @@ def claude_session(path: Path, now: float) -> Session | None:
                 s.going = s.since  # it had answered, and nothing of its own was still running
             if restarted(r):
                 calls.clear(), jobs.clear(), testing.clear()
-                error = False
+                error = cut = False
+                s.going = s.since  # the hours it was down are not work
             raw = blocks if isinstance(blocks, str) else json.dumps(blocks) if jobs else ""
             for job in [j for j in jobs if "task-notification" in raw and str(j) in raw]:
                 jobs.discard(job)
@@ -624,19 +628,24 @@ def claude_session(path: Path, now: float) -> Session | None:
     return s
 
 
+_SHELLS = {"sh", "bash", "zsh", "fish", "dash", "ksh", "pwsh", "powershell", "cmd"}
+
+
 def _codex_by_hand(head: dict) -> bool:
     """False for a Codex session a script or another agent started: nobody is expected to come back to it."""
     source = head.get("source")
+    if head.get("thread_source") in ("subagent", "guardian_review", "memory_consolidation"):
+        return False
     if source in ("exec", "mcp") or head.get("originator") == "codex_exec" or str(head.get("cwd") or "").startswith(_TEMP):
         return False
     return not (isinstance(source, dict) and ("subagent" in source or "internal" in source))
 
 
-def codex_steps(rows: list[dict]) -> list[dict]:
+def codex_steps(rows: list[dict], by_end: bool = False) -> list[dict]:
     """What Codex did, in the shape of a Claude Code session, so that both are read by the same rules.
 
     Only newer Codex files (history_mode "paginated") keep whole commands with how they ended. A command counts from when it
-    began, an edit from when it was done: a test run that began before an edit says nothing about it."""
+    began, an edit from when it was done: a test run that began before an edit says nothing about it. `by_end` files commands under when they ended instead."""
     steps: list[tuple[float, str, dict, str, bool, str]] = []
     for r in rows:
         p = r.get("payload") if isinstance(r.get("payload"), dict) else {}
@@ -648,10 +657,17 @@ def codex_steps(rows: list[dict]) -> list[dict]:
             words = item.get("command")
             if not isinstance(words, list) or not words or not all(isinstance(w, str) for w in words):
                 continue
-            command = words[2] if len(words) == 3 and re.fullmatch(r"-\w*c", words[1]) else shlex.join(words)
+            shell = re.sub(r"\.exe$", "", re.split(r"[/\\]", words[0])[-1].lower())
+            command = words[-1] if shell in _SHELLS and len(words) > 2 and re.fullmatch(r"-\w*c|-command|/c", words[-2], re.I) else shlex.join(words)
             where = unquote(re.sub(r"^file://[^/]*", "", str(item.get("cwd") or "")))
-            out = item.get("aggregated_output")
-            steps.append((began / 1000 if isinstance(began, (int, float)) else at, "Bash", {"command": command}, where, item.get("exit_code") != 0, out if isinstance(out, str) else ""))
+            out, code = item.get("aggregated_output"), item.get("exit_code")
+            out = out if isinstance(out, str) else ""
+            failed = code != 0 if isinstance(code, int) else item.get("status") != "completed"
+            if not isinstance(code, int) and ran_tests(command):  # it does not say how the tests ended, so only what they printed counts
+                failed = (said := test_result("cat x", out, False)) == "failed"
+                out = "Command running in the background" if said == "unclear" else out
+            sane = not by_end and isinstance(began, (int, float)) and not isinstance(began, bool) and 0 < began / 1000 <= at
+            steps.append((began / 1000 if sane else at, "Bash", {"command": command}, where, failed, out))
         elif item.get("type") == "FileChange" and isinstance(item.get("changes"), dict):
             steps += [(at, "Edit", {"file_path": str(f)}, "", item.get("status") == "failed", "") for f in item["changes"]]
     out_rows: list[dict] = []
@@ -788,12 +804,17 @@ def change_state(change) -> dict:
     return state
 
 
+_UNSAVED: list[bool] = []  # this command could not write its notes, and has said so
+
+
 def keep(change) -> dict:
     """change_state for what only makes the next call better: when the notes cannot be written, you still get your answer."""
     try:
         return change_state(change)
     except OSError as e:
-        print(f"aimpg could not write its notes ({e.strerror or e}: {STATE.parent}), so the numbers below will not work in the next command.", file=sys.stderr)
+        if not _UNSAVED:
+            print(f"aimpg could not write its notes ({e.strerror or e}: {STATE.parent}), so these numbers will not work in the next command, or mean another session there.", file=sys.stderr)
+        _UNSAVED.append(True)
         state = load_state()
         change(state)
         return state
@@ -863,6 +884,8 @@ def _learn_one(path: Path, files: dict, answers: dict, took: dict, waits: dict, 
         if text is None:
             if not r.get("isMeta") and "tool_result" not in str((r.get("message") or {}).get("content"))[:200]:
                 mark.pop("ended", None)  # something other than the person set it going again
+                if restarted(r):
+                    mark.pop("began", None)  # the hours it was down are not work
             continue
         key = round(ts, 3)
         mark["copy"] = key in times  # a resumed or copied session repeats what another file already told us
@@ -1429,7 +1452,7 @@ def away(sessions: list[Session], state: dict, now: float) -> str:
         when = lambda r: logs.parse_ts(r.get("timestamp")) or 0.0  # noqa: E731
         every = tail(Path(s.path), lambda r: 0 < when(r) <= start)
         if s.tool == "Codex":
-            every = codex_steps(every)
+            every = codex_steps(every, by_end=True)
         rows = [r for r in every if r.get("type") in ("user", "assistant") and start < when(r) <= end]
         held = [(min(b, end) - max(a, start), call) for a, b, call in stalls(every, now) if b > start and a < end and (not call.get("open") or s.extra.get("permission"))]
         if not rows and not held and not (s.tool == "Codex" and start < s.since <= end):
@@ -1644,7 +1667,7 @@ def go(s: Session, run=subprocess.run) -> str:
 def next_one(state: dict, sessions: list[Session]) -> tuple[Session | None, int]:
     """The first session that needs you and that `next` has not taken you to since it last changed, and how many such follow it."""
     been = state.get("been") if isinstance(state.get("been"), dict) else {}
-    left = [s for s in needs_you(sessions, state.get("seen"), state.get("done")) if been.get(s.id) != s.since]
+    left = [s for s in needs_you(sessions, state.get("seen"), state.get("done")) if been.get(_folder(s.path)) != s.since]  # by file: two projects can hold one session
     return (left[0], len(left) - 1) if left else (None, 0)
 
 
@@ -1874,6 +1897,7 @@ def add_parser(sub) -> None:
 def main(args) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # a terminal that cannot show a character must not cost you the list
+    _UNSAVED.clear()
     numbers, args.number = args.number, args.number[0] if args.number else None
     if args.action in ("open", "done") or isinstance(args.action, int):
         state = load_state()
@@ -1902,9 +1926,10 @@ def main(args) -> int:
             print(f"You have been to all that need you; {waiting} still wait{'s' if waiting == 1 else ''} for an answer or a done. Run it again to start over." if waiting else "Nothing needs you.")
             return 0
         print(catch_up(s, now) + "\n\n" + go(s))
-        here = {one.id for one in sessions}  # a session that left the list needs no remembering
-        keep(lambda fresh: fresh.update(shown=[[s.id, s.since]], been={**{k: v for k, v in (fresh["been"] if isinstance(fresh.get("been"), dict) else {}).items() if k in here}, s.id: s.since}))
-        print("\naimpg now done 1  clears this one" + (f"   ·   next  takes you on, {more} more" if more else ""))
+        here = {_folder(one.path) for one in sessions}  # a session that left the list needs no remembering
+        keep(lambda fresh: fresh.update(shown=[[s.id, s.since]], been={**{k: v for k, v in (fresh["been"] if isinstance(fresh.get("been"), dict) else {}).items() if k in here}, _folder(s.path): s.since}))
+        if not _UNSAVED:
+            print("\naimpg now done 1  clears this one" + (f"   ·   next  takes you on, {more} more" if more else ""))
         return 0
     if args.action == "away":
         state, now = load_state(), time.time()
