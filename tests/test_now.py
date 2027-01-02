@@ -415,6 +415,73 @@ def test_no_sessions_at_all_is_not_the_same_as_nothing_to_do(home, capsys):
     assert "No Claude Code or Codex sessions" in out and str(home / "projects") in out
 
 
+def codex(home, items, mode="paginated", name="0000", cwd="/w/api", said="Done. Shall I commit it?", **meta):
+    """A Codex session the way 0.159 writes it: `items` are (seconds after the start, seconds it took, item)."""
+    f = home / "codex" / "2027" / f"rollout-2027-01-01T00-00-00-11111111-2222-3333-4444-55555555{name}.jsonl"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    rows = [(0, "session_meta", {"cwd": cwd, "source": "cli", "history_mode": mode, **meta}),
+            (1, "response_item", {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "fix the login"}]}), (1, "event_msg", {"type": "task_started"})]
+    rows += [(at + took, "event_msg", {"type": "item_completed", "started_at_ms": int((T0 + at) * 1000), "item": item}) for at, took, item in items]
+    rows += [(900, "response_item", {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": said}]}), (900, "event_msg", {"type": "task_complete", "last_agent_message": said})]
+    f.write_text("".join(json.dumps({"timestamp": iso(T0 + at), "type": kind, "payload": p}) + "\n" for at, kind, p in rows))
+    return f
+
+
+def ran(command, out="", code=0, status="completed", cwd="/w/api", **more):
+    return {"type": "CommandExecution", "id": f"exec-{command}", "command": ["/bin/zsh", "-lc", command], "cwd": f"file://{cwd}", "source": "unified_exec_startup", "status": status, "aggregated_output": out, "exit_code": code, **more}
+
+
+def changed(*files, status="completed"):
+    return {"type": "FileChange", "id": "c" + "".join(files), "changes": {f: {"type": "update", "unified_diff": "", "move_path": None} for f in files}, "status": status}
+
+
+@pytest.mark.parametrize("items, files, tests", [
+    ([(10, 1, changed("/w/api/a.py", "/w/api/b.py")), (20, 5, ran("pytest -q", "3 passed in 0.1s"))], 2, "passed"),
+    ([(10, 1, changed("/w/api/a.py")), (20, 5, ran("pytest -q | tail -3", "1 failed, 2 passed"))], 1, "failed"),
+    ([(10, 5, ran("pytest -q", "3 passed in 0.1s")), (20, 1, changed("/w/api/a.py"))], 1, "not run"),
+    ([(10, 60, ran("pytest -q", "3 passed in 0.1s")), (20, 1, changed("/w/api/a.py"))], 1, "not run"),  # begun before the edit, over after it
+    ([(10, 1, changed("/w/api/a.py", status="declined"))], 0, ""),
+    ([(10, 1, changed("/w/api/a.py")), (20, 1, ran("pytest -q", "", None, "declined"))], 1, "not run"),
+])
+def test_codex_files_and_tests(home, items, files, tests):
+    s = n.codex_session(codex(home, items), T0 + 960)
+    assert (s.kind, s.edited, s.tests) == ("asks", files, tests)
+
+
+def test_an_older_codex_file_claims_nothing_about_tests(home):
+    s = n.codex_session(codex(home, [(10, 1, changed("/w/api/a.py"))], mode="legacy"), T0 + 960)
+    assert (s.edited, s.tests) == (0, "")  # it does not keep commands, so "no tests run" could be false
+
+
+def test_catching_up_on_what_codex_did(home):
+    f = codex(home, [(10, 1, changed("/w/api/a.py")), (20, 5, ran("pytest -q", "3 passed in 0.1s")), (30, 1, ran('git add -A && git commit -qm "Fix the login"')), (40, 2, ran("git push")),
+                     (50, 1, ran("gh pr create --fill", "https://github.com/me/api/pull/7\n"))])
+    screen = n.catch_up(n.codex_session(f, T0 + 960), T0 + 960)
+    for want in ("fix the login", "1 file changed: a.py", "tests passed after the last edit", "1 commit, the last: Fix the login", "opened https://github.com/me/api/pull/7", "1 push"):
+        assert want in screen, want
+
+
+def test_away_says_what_codex_did(home):
+    f = codex(home, [(10, 1, changed("/w/api/a.py")), (20, 5, ran("pytest -q", "1 failed, 2 passed in 0.1s", 1)), (30, 1, ran('git commit -qam "Fix the login"')), (40, 2, ran("git push"))])
+    s = n.codex_session(f, T0 + 7300)
+    out = n.away([s], {"typed": [T0 + 5, T0 + 7200]}, T0 + 7300)
+    assert "api" in out and "1 commit" in out and "1 push" in out and "1 file" in out and "FAILED" in out
+
+
+def test_codex_started_by_a_script_or_an_agent_is_not_waiting_for_you(home):
+    for i, meta in enumerate(({"source": "exec"}, {"source": "mcp"}, {"source": {"subagent": "review"}}, {"source": {"internal": "x"}}, {"source": None, "originator": "codex_exec"}, {"cwd": "/private/tmp/x/y"})):
+        assert n.codex_session(codex(home, [], name=f"000{i}", **meta), T0 + 960) is None, meta
+    for i, meta in enumerate(({}, {"source": "vscode"}, {"source": {"custom": "x"}}, {"source": None})):
+        assert n.codex_session(codex(home, [], name=f"001{i}", **meta), T0 + 960).kind == "asks", meta
+
+
+def test_odd_codex_items_break_nothing(home):
+    odd = [{"type": "CommandExecution"}, {"type": "CommandExecution", "command": "ls", "cwd": 3, "aggregated_output": 4}, {"type": "FileChange", "changes": [1]}, {"type": "FileChange"}, None, "x", ran("ls", None)]
+    f = codex(home, [(10 + i, 1, item) for i, item in enumerate(odd)])
+    s = n.codex_session(f, T0 + 960)
+    assert s.kind == "asks" and "Shall I commit it?" in n.catch_up(s, T0 + 960)
+
+
 def test_open(tmp_path, monkeypatch):
     monkeypatch.setattr(n, "APP_SESSIONS", tmp_path)
     ran = []

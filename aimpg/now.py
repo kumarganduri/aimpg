@@ -27,7 +27,9 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import unquote
 
 from aimpg import codex_logs, logs
 
@@ -611,6 +613,62 @@ def claude_session(path: Path, now: float) -> Session | None:
     return s
 
 
+def _codex_by_hand(head: dict) -> bool:
+    """False for a Codex session a script or another agent started: nobody is expected to come back to it."""
+    source = head.get("source")
+    if source in ("exec", "mcp") or head.get("originator") == "codex_exec" or str(head.get("cwd") or "").startswith(_TEMP):
+        return False
+    return not (isinstance(source, dict) and ("subagent" in source or "internal" in source))
+
+
+def codex_steps(rows: list[dict]) -> list[dict]:
+    """What Codex did, in the shape of a Claude Code session, so that both are read by the same rules.
+
+    Only newer Codex files (history_mode "paginated") keep whole commands with how they ended. A command counts from when it
+    began, an edit from when it was done: a test run that began before an edit says nothing about it."""
+    steps: list[tuple[float, str, dict, str, bool, str]] = []
+    for r in rows:
+        p = r.get("payload") if isinstance(r.get("payload"), dict) else {}
+        item = p.get("item")
+        if r.get("type") != "event_msg" or p.get("type") != "item_completed" or not isinstance(item, dict) or item.get("status") == "declined":
+            continue
+        at, began = logs.parse_ts(r.get("timestamp")) or 0.0, p.get("started_at_ms")
+        if item.get("type") == "CommandExecution" and item.get("source") != "unified_exec_interaction":  # that is typing into one already counted
+            words = item.get("command")
+            if not isinstance(words, list) or not words or not all(isinstance(w, str) for w in words):
+                continue
+            command = words[2] if len(words) == 3 and re.fullmatch(r"-\w*c", words[1]) else shlex.join(words)
+            where = unquote(re.sub(r"^file://[^/]*", "", str(item.get("cwd") or "")))
+            out = item.get("aggregated_output")
+            steps.append((began / 1000 if isinstance(began, (int, float)) else at, "Bash", {"command": command}, where, item.get("exit_code") != 0, out if isinstance(out, str) else ""))
+        elif item.get("type") == "FileChange" and isinstance(item.get("changes"), dict):
+            steps += [(at, "Edit", {"file_path": str(f)}, "", item.get("status") == "failed", "") for f in item["changes"]]
+    out_rows: list[dict] = []
+    for i, (at, name, given, where, failed, out) in enumerate(sorted(steps, key=lambda s: s[0])):
+        when = datetime.fromtimestamp(at, timezone.utc).isoformat()
+        out_rows.append({"type": "assistant", "timestamp": when, "cwd": where, "message": {"content": [{"type": "tool_use", "id": f"c{i}", "name": name, "input": given}]}})
+        out_rows.append({"type": "user", "timestamp": when, "cwd": where, "message": {"content": [{"type": "tool_result", "tool_use_id": f"c{i}", "content": out, "is_error": failed}]}})
+    return out_rows
+
+
+def _edited_and_tested(rows: list[dict]) -> tuple[int, str]:
+    """How many files these steps changed, and how the tests stand since the last change."""
+    files, tests = set(), ""
+    for call, back in zip(rows[::2], rows[1::2]):
+        use, got = call["message"]["content"][0], back["message"]["content"][0]
+        if use["name"] == "Edit":
+            if not got["is_error"]:
+                files.add(use["input"]["file_path"])
+                tests = "not run"
+            continue
+        command = use["input"]["command"]
+        if edits(command) and not got["is_error"]:
+            tests = "not run"
+        if ran_tests(command):
+            tests = test_result(command, got["content"], got["is_error"])
+    return len(files), tests if files else ""
+
+
 def codex_session(path: Path, now: float) -> Session | None:
     def person(r):
         p = r.get("payload") or {}
@@ -625,8 +683,13 @@ def codex_session(path: Path, now: float) -> Session | None:
     s = Session(str(path), path.stem[-36:], "Codex")
     with path.open("rb") as f:
         head = _rows(f.readline())
-    s.where = ((head[0].get("payload") or {}).get("cwd") if head else "") or ""
+    meta = head[0].get("payload") if head and isinstance(head[0].get("payload"), dict) else {}
+    if not _codex_by_hand(meta):
+        return None
+    s.where = str(meta.get("cwd") or "")
     s.started = s.going = logs.parse_ts(rows[at].get("timestamp")) or 0.0
+    if meta.get("history_mode") == "paginated":
+        s.edited, s.tests = _edited_and_tested(codex_steps(rows[at:]))
     done, failed, text = False, False, ""
     for r in rows[at:]:
         s.since = logs.parse_ts(r.get("timestamp")) or s.since
@@ -1347,21 +1410,19 @@ def away(sessions: list[Session], state: dict, now: float) -> str:
         got: dict = {"files": [], "commits": [], "pulls": [], "tests": "", "sent": {}}
         held: list[tuple[float, dict]] = []
         since = ""
+        when = lambda r: logs.parse_ts(r.get("timestamp")) or 0.0  # noqa: E731
+        every = tail(Path(s.path), lambda r: 0 < when(r) <= start)
         if s.tool == "Codex":
-            if not start < s.since <= end:
-                continue
-        else:
-            when = lambda r: logs.parse_ts(r.get("timestamp")) or 0.0  # noqa: E731
-            every = tail(Path(s.path), lambda r: 0 < when(r) <= start)
-            rows = [r for r in every if r.get("type") in ("user", "assistant") and start < when(r) <= end]
-            held = [(min(b, end) - max(a, start), call) for a, b, call in stalls(every, now) if b > start and a < end and (not call.get("open") or s.extra.get("permission"))]
-            if not rows and not held:
-                continue
-            work_done(rows, got)
-            if got["tests"] == "failed":  # old news if they have passed since you came back
-                later: dict = {"files": [], "commits": [], "pulls": [], "tests": "", "sent": {}}
-                work_done([r for r in every if r.get("type") in ("user", "assistant") and when(r) > end], later)
-                since = ", but they have passed since" if later["tests"] == "passed" else ""
+            every = codex_steps(every)
+        rows = [r for r in every if r.get("type") in ("user", "assistant") and start < when(r) <= end]
+        held = [(min(b, end) - max(a, start), call) for a, b, call in stalls(every, now) if b > start and a < end and (not call.get("open") or s.extra.get("permission"))]
+        if not rows and not held and not (s.tool == "Codex" and start < s.since <= end):
+            continue
+        work_done(rows, got)
+        if got["tests"] == "failed":  # old news if they have passed since you came back
+            later: dict = {"files": [], "commits": [], "pulls": [], "tests": "", "sent": {}}
+            work_done([r for r in every if r.get("type") in ("user", "assistant") and when(r) > end], later)
+            since = ", but they have passed since" if later["tests"] == "passed" else ""
         still += sum(t for t, _call in held)
         commits, pulls = commits + len(got["commits"]), pulls + len(got["pulls"])
         lines = []
@@ -1421,7 +1482,9 @@ def recall(s: Session) -> dict:
         if who == "assistant" and text.strip():
             got["said"] = text
     calls: dict[str, dict] = {}
-    if not codex:
+    if codex:
+        work_done(codex_steps(rows[at + 1:]), got)
+    else:
         calls = work_done(rows[at + 1:], got)
     if s.extra.get("permission"):
         got["wants"] = [calls[i] for i in s.extra["permission"] if i in calls]
