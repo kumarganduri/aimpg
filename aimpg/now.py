@@ -50,7 +50,7 @@ JOB_FORGOTTEN = 2 * 3600  # a background job that ran this long after the answer
 TESTS_SAY = {"passed": "tests passed after the last edit", "failed": "the last tests FAILED", "unclear": "tests ran after the last edit, result unclear", "not run": "no tests run since the last edit"}
 MOST_SHOWN = 4000  # characters of a command that waits for a permission
 KEPT = 30  # days an unanswered question stays on the list
-HABITS = 4  # raise it when learn() starts to keep something else
+HABITS = 5  # raise it when learn() starts to keep something else
 SETTLED_AFTER = 10  # this many yeses, and no other answer, before offering to settle a question
 
 _NOT_TYPED = re.compile(r"^\s*(?:<(?:task-notification|command-|local-command|bash-)|\[SYSTEM NOTIFICATION|\[MESSAGE FROM NON-USER|\[Request interrupted|Another Claude session|This session is being continued|Caveat:|Base directory for this skill|Stop hook feedback|Tool loaded\.)", re.I)
@@ -429,6 +429,17 @@ def new_jobs(state: dict, now: float, root: Path | None = None) -> str:
     return f"{len(fresh)} job{'s' if len(fresh) != 1 else ''} left for you{' since you last looked' if looked else ''}: aimpg now todo"
 
 
+def jobs_line(state: dict, now: float) -> str:
+    """new_jobs, without reading a month of sessions again when nobody left a job, looked or ticked one off since. Call it after learn()."""
+    same = [state.get("left_at"), state.get("looked_at"), len(_keys(state.get("ticked"), 4)), time.strftime("%Y-%m-%d", time.localtime(now))]  # the day: old jobs leave
+    kept = state.get("jobs_line")
+    if isinstance(kept, list) and len(kept) == 2 and kept[0] == same and isinstance(kept[1], str):
+        return kept[1]
+    line = new_jobs(state, now)
+    keep(lambda fresh: fresh.update(jobs_line=[same, line]))
+    return line
+
+
 def todo(jobs: list[tuple[str, float, str]], now: float, everything: bool = False) -> str:
     if not jobs:
         return "No job is left for you."
@@ -789,7 +800,7 @@ def keep(change) -> dict:
 
 
 def keep_habits(learned: dict):
-    return lambda state: state.update({k: learned[k] for k in ("habits", "files", "answers", "took", "waits", "typed") if k in learned})
+    return lambda state: state.update({k: learned[k] for k in ("habits", "files", "answers", "took", "waits", "typed", "left_at") if k in learned})
 
 
 def _new_lines(path: Path, at: int):
@@ -813,14 +824,16 @@ def _folder(where: object) -> str:
     return hashlib.sha256(str(where or "").encode("utf-8", "replace")).hexdigest()[:16]
 
 
-def _learn_one(path: Path, files: dict, answers: dict, took: dict, waits: dict, times: set, days: float, now: float) -> None:
+def _learn_one(path: Path, files: dict, answers: dict, took: dict, waits: dict, times: set, days: float, now: float) -> float:
+    """Adds what is new in one file. Returns when an agent last left a job for you in those lines, or 0."""
+    left = 0.0
     stat = path.stat()
     mark = files.get(path.stem) or {"at": 0}
     if now - stat.st_mtime > days * 86400 or stat.st_size <= mark["at"]:
-        return
+        return left
     if _script(_begins(path)):
         files[path.stem] = {"at": stat.st_size}
-        return
+        return left
     new, length = _new_lines(path, mark["at"])
     for line in new:
         if b'"type":"user"' not in line and b'"stop_reason":"end_turn"' not in line and b'"type": "user"' not in line and b'"stop_reason": "end_turn"' not in line:
@@ -841,6 +854,8 @@ def _learn_one(path: Path, files: dict, answers: dict, took: dict, waits: dict, 
                         t.append(round(ts - began))
                         del t[:-30]
                 mark["ended"] = ts
+                if ts > left and left_for_you(text):
+                    left = ts
                 ask = question(text)
                 mark["ask"] = kind_of(ask)[0] if ask else None
             continue
@@ -865,6 +880,7 @@ def _learn_one(path: Path, files: dict, answers: dict, took: dict, waits: dict, 
         mark.pop("ended", None), mark.pop("ask", None)
     mark["at"] += length[0]
     files[path.stem] = mark
+    return left
 
 
 def learn(state: dict, root: Path | None = None, days: float = 45, now: float | None = None) -> dict:
@@ -873,14 +889,14 @@ def learn(state: dict, root: Path | None = None, days: float = 45, now: float | 
     now = time.time() if now is None else now
     root = root or (logs.DEFAULT_ROOT if hasattr(logs, "DEFAULT_ROOT") else Path.home() / ".claude" / "projects")
     if state.get("habits") != HABITS:  # first run, or kept in an older way: read the past again, from nothing
-        for k in ("files", "answers", "took", "waited", "waits", "typed"):
+        for k in ("files", "answers", "took", "waited", "waits", "typed", "left_at"):
             state.pop(k, None)
         state["habits"] = HABITS
     files, answers, took, waits = (state.setdefault(k, {}) for k in ("files", "answers", "took", "waits"))
     times = set(state.setdefault("typed", []))
     for path in root.glob("*/*.jsonl"):
         try:
-            _learn_one(path, files, answers, took, waits, times, days, now)
+            state["left_at"] = max(state.get("left_at") or 0.0, _learn_one(path, files, answers, took, waits, times, days, now))
         except BAD_FILE:
             continue
     state["typed"] = sorted(times)[-5000:]
@@ -1947,7 +1963,7 @@ def main(args) -> int:
     if args.json:
         print(json.dumps({"needs_you": [s.__dict__ for s in need], "working": [s.__dict__ for s in sessions if s.kind == "working"]}, indent=2))
     else:
-        print("\n".join(filter(None, (week(state, now), nudges(now, asked=state.get("asked")), stood_still(now, asked=state.get("asked"))))) if args.week else "\n\n".join(filter(None, (render(sessions, state, now, args.all), new_jobs(state, now)))))
+        print("\n".join(filter(None, (week(state, now), nudges(now, asked=state.get("asked")), stood_still(now, asked=state.get("asked"))))) if args.week else "\n\n".join(filter(None, (render(sessions, state, now, args.all), jobs_line(state, now)))))
     return 0
 
 

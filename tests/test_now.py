@@ -1499,6 +1499,33 @@ def test_a_new_job_is_named_on_the_list(home, capsys):
     assert "1 job left for you since you last looked: aimpg now todo" in now_()
 
 
+def test_old_sessions_are_not_searched_for_jobs_again_when_nothing_changed(home, capsys, monkeypatch):
+    from aimpg.cli import main
+
+    searched, real = [], n.jobs_left
+    monkeypatch.setattr(n, "jobs_left", lambda *a, **k: searched.append(1) or real(*a, **k))
+
+    def now_(*more):
+        searched.clear()
+        assert main(["now", *more]) == 0
+        return capsys.readouterr().out
+
+    c = Chat(home / "projects", cwd="/w/shop", start=time.time() - 7200).you("go").says("Your part:\n- Glama: press Sync, then Build\n- Confirm the login mail from PyPI")
+    first = now_()
+    assert "2 jobs left" in first and searched
+    assert "2 jobs left" in now_() and not searched
+    c.you("thanks").says("All good.")
+    assert "2 jobs left" in now_() and not searched  # new lines, but no new job
+    now_("todo")
+    assert "jobs left" not in now_() and searched
+    c.t = time.time()
+    c.you("go").says("Your part:\n- Sign the contract with Anna", step=1)
+    c.t = time.time()
+    assert "1 job left for you since" in now_() and searched
+    assert "1 job left for you since" in now_() and not searched
+    assert "Anna" not in n.STATE.read_text() and "shop" not in n.STATE.read_text()  # times and counts, no words
+
+
 def test_asking_to_be_told_when_it_comes_back_by_itself(home):
     now = time.time()
     c = Chat(home / "projects", start=now - 86400).you("go")
