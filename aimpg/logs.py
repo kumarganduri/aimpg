@@ -351,8 +351,8 @@ def _handle_row(
     closing_text: dict[str, str] | None = None,
 ) -> None:
     message = row.get("message")
-    if not isinstance(message, dict):
-        return
+    if not isinstance(message, dict) or row.get("type") not in ("user", "assistant"):
+        return  # other records repeat messages that are in the file already, without their time or folder
     session = str(row.get("sessionId") or "")
     cwd = str(row.get("cwd") or "")
     ts = parse_ts(row.get("timestamp"))

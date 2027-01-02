@@ -217,3 +217,16 @@ class TestBashPaths:
 def test_bash_edits_recorded_as_files_touched(write_log):
     path = write_log([bash_call("tu_1", "sed -i '' 's/a/b/' a.py", T0)])
     assert parse_logs([path]).files_touched["s1"] == {("/repo", "a.py")}
+
+
+def test_records_that_repeat_a_message_add_nothing(write_log):
+    def copy(content, role):  # as Claude Code 2.1.3xx writes it: no time, no folder
+        return {"type": "api-request-blob", "hash": "x", "sessionId": "s1", "message": {"role": role, "content": content}}
+
+    done = assistant("req_b", T1)
+    done["message"]["content"] = [{"type": "text", "text": "The fix is committed and all tests pass. It is done."}]
+    rows = [bash_call("toolu_1", "git commit -m x a.py", T0), tool_result("toolu_1", T1)]
+    copies = [copy([{"type": "text", "text": "an older message"}], "user"), copy([{"type": "tool_use", "id": "toolu_0", "name": "Edit", "input": {"file_path": "/repo/old.py"}}], "assistant")]
+    once, twice = parse_logs([write_log([*rows, done], name="a.jsonl")]), parse_logs([write_log([*rows, *copies, done], name="b.jsonl")])
+    assert once.commit_calls[0].said == "done"
+    assert (once.requests, once.commit_calls, once.files_touched) == (twice.requests, twice.commit_calls, twice.files_touched)

@@ -89,6 +89,75 @@ def test_its_own_background_job_is_not_your_turn(chat):
     assert chat.now().kind == "finished"
 
 
+def test_asking_how_far_a_job_is_does_not_end_it(chat):
+    chat.you("go").uses("Bash", command="make all", result="Command running in background with ID: b1. Output is being written to: /x", run_in_background=True).says("Running. I'll report back.")
+    chat.you("is it done?").uses("Bash", command="grep '<task-notification>' log | grep toolu_1").says("Not yet.")
+    s = chat.now(300)
+    assert s.kind == "working" and "background job" in s.text
+    assert chat.now(3 * 3600).kind == "finished"  # that long is a server, not work
+    with chat.path.open("a") as f:
+        f.write(json.dumps({"type": "queue-operation", "timestamp": iso(chat.t), "content": "<task-notification> <tool-use-id>toolu_1</tool-use-id> <status>completed</status>"}) + "\n")
+    assert chat.now(300).kind == "finished"
+
+
+def test_a_late_row_does_not_cut_the_reading_short(chat, monkeypatch):
+    monkeypatch.setattr(n, "FIRST_READ", 3000)
+    for _ in range(8):
+        chat.you("before").says("ok")
+    chat.t += 3 * 3600
+    chat.you("go").uses("Bash", command="make all", result="Command running in background with ID: b1.", run_in_background=True).says("Running.")
+    chat.you("more").uses("Read", result="y" * 9000, file_path="b")
+    now, chat.t = chat.t, T0
+    chat.row("user", [{"type": "tool_result", "tool_use_id": "old", "content": "late"}])
+    chat.t = now
+    assert chat.says("Not yet.").now(300).kind == "working"
+
+
+def test_a_short_answer_comes_with_its_question_in_a_long_session(chat, monkeypatch):
+    monkeypatch.setattr(n, "FIRST_READ", 3000)
+    chat.you("build it").uses("Read", result="y" * 30000, file_path="a").says("Built. Shall I publish it?").you("yes").uses("Read", result="y" * 2000, file_path="b").says("Published.")
+    assert n.recall(chat.now())["answering"] == "Shall I publish it?"
+
+
+def test_a_permission_with_file_reads_queued_behind_it(chat):
+    chat.you("go").uses("Bash", command="ls")
+    begins(chat, "toolu_1")
+    chat.row("assistant", [{"type": "tool_use", "id": "w1", "name": "Bash", "input": {"command": "make release"}}], step=1)
+    chat.row("assistant", [{"type": "tool_use", "id": "r1", "name": "Read", "input": {"file_path": "x"}}], step=1)
+    s = chat.now(100)
+    assert s.kind == "asks" and "make release" in s.text
+    chat.row("assistant", [{"type": "tool_use", "id": "a1", "name": "Agent", "input": {"prompt": "x"}}], step=1)
+    assert chat.now(100).kind == "working"  # an agent can take long, and the rest may only be queued behind it
+
+
+@pytest.mark.parametrize("command, ends", [
+    ("gh pr checks 7 --watch", True), ("gh run watch 12 --exit-status", True), ("npm run build", True), ("npx vite build", True), ("npm run dev & npx playwright test", True), ("echo 'npm run dev'", True), ("make all", True),
+    ("npm run dev", False), ("npx vite --port 3000", False), ("python3 -m http.server 8000", False), ("npx vitest --watch", False), ("npx tsc --noEmit --watch", False), ("tail -f log", False), ("docker compose up", False), ("npm start", False),
+])
+def test_work_that_ends_and_servers_that_do_not(command, ends):
+    assert n.ends({"command": command}) == ends
+
+
+def test_a_repeated_record_is_not_done_twice(chat):
+    chat.you("go").uses("Bash", command="git commit -qm one && git push").says("Pushed.").you("and?")
+    copies = [{**json.loads(line), "type": "api-request-blob", "timestamp": "1970-01-01T00:00:00Z"} for line in chat.path.read_text().splitlines()]
+    with chat.path.open("a") as f:
+        f.writelines(json.dumps(r) + "\n" for r in copies)
+    got = n.recall(chat.says("Nothing new.").now())
+    assert got["commits"] == [] and got["sent"] == {} and got["asked"] == "and?"
+
+
+def test_a_restart_ends_jobs_from_before_it(chat):
+    chat.you("go").uses("Bash", command="make all", result="Command running in background with ID: b1.", run_in_background=True).says("Running.")
+    chat.you(APP_SAYS).says("I'm back.").you("and?").says("It is done.")
+    assert chat.now(300).kind == "finished"
+
+
+def test_a_question_is_still_asked_while_a_job_runs(chat):
+    chat.you("go").uses("Bash", command="make all", result="Command running in background with ID: b1.", run_in_background=True).says("Running.")
+    assert chat.you("and?").says("Not yet. Shall I publish it when it is done?").now(300).kind == "asks"
+
+
 def test_a_question_box_counts_as_asking(chat):
     chat.you("go").uses("AskUserQuestion", result=None, questions=[{"question": "Which colour?"}])
     assert (chat.now(5000).kind, chat.now().text) == ("asks", "Which colour?")
@@ -906,7 +975,10 @@ def test_a_question_is_not_hidden_behind_a_job(chat):
     chat.you("go").uses("Bash", command="npm run dev", result="Command running in background with ID: b", run_in_background=True)
     assert chat.says("Up.\n\nShall I merge it?").now().kind == "asks"
     chat.you("no").uses("Bash", command="npm run dev", result="Command running in background with ID: b", run_in_background=True).says("It is up.")
-    assert chat.now().kind == "working" and chat.now(3 * 3600).kind == "finished"  # a server is not work that will end
+    assert chat.now().kind == "finished"  # a server is not work that will end
+    chat.you("go").uses("Bash", command="make all", result="Command running in background with ID: c", run_in_background=True).says("Building.")
+    assert chat.now().kind == "working" and chat.now(3 * 3600).kind == "finished"
+    chat.row("user", f"<task-notification><tool-use-id>toolu_{chat.k - 3}</tool-use-id></task-notification>").says("Built.")
     chat.you("go").uses("Agent", result="Here is my report.", prompt="look").says("Looked.")
     assert chat.now().kind == "finished"
 

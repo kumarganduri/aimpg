@@ -33,6 +33,8 @@ from urllib.parse import unquote
 
 from aimpg import codex_logs, logs
 
+_SERVER = re.compile(r"\b(?:npm|pnpm|yarn|bun|deno)\s+(?:run\s+)?(?:dev|start|serve|preview|storybook)\b|\bvite(?!\s+build)(?=\s|$)|\b(?:tsc|jest|vitest|webpack|rollup|esbuild|tailwindcss|sass|mocha|node)\b[^\n;|&]*\s--watch\b|\bnodemon\b|\bcargo\s+watch\b|\btail\s+-\w*[fF]\b|\bdocker[ -]compose\s+up\b"
+                     r"|\b(?:http\.server|runserver|uvicorn|gunicorn|hypercorn|flask\s+run|next\s+dev|rails\s+s(?:erver)?|webpack\s+serve|ng\s+serve|hugo\s+server|jekyll\s+serve|wrangler\s+(?:pages\s+)?dev)\b")
 BAD_FILE = (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError, OverflowError)  # one odd session must not hide the others
 
 STATE = Path.home() / ".aimpg" / "now.json"
@@ -42,8 +44,10 @@ AWAY = 10 * 60  # back at the Mac after this long, a notification from before ha
 LOOK_AGAIN = 30
 NOT_STARTED = 45  # a command that has not begun after this long is waiting for a permission; nine in ten begin within 10 seconds
 _NO_START = ("Read", "Glob", "Grep", "WebSearch", "WebFetch", "ToolSearch", "Agent", "Task", "SendUserFile", "ListAgents", "Skill", "TodoWrite")  # Claude Code does not always note when these begin
+_QUICK = {"Read", "Glob", "Grep", "ToolSearch", "TodoWrite", "ListAgents", "Skill"}  # one of these still open after a while is queued behind something, not at work
 RULES = Path.home() / ".claude" / "CLAUDE.md"  # what you ask of every session
 APP_SESSIONS = Path.home() / "Library" / "Application Support" / "Claude" / "claude-code-sessions"
+LATE = 5  # a few rows are written later than their time says, so one old row does not mean we have read back far enough
 FIRST_READ, MOST_READ = 1 << 19, 1 << 26
 SHOW = 8
 JOB_FORGOTTEN = 2 * 3600  # a background job that ran this long after the answer is a server, not work
@@ -185,8 +189,8 @@ def _rows(data: bytes) -> list[dict]:
 
 def _in_shape(row: dict) -> dict:
     """What the rest relies on: a message is a dict, and what a tool was given is a dict. One odd line must not hide the others."""
-    if "message" in row and not isinstance(row["message"], dict):
-        row["message"] = {}
+    if "message" in row and (not isinstance(row["message"], dict) or row.get("type") not in ("user", "assistant")):
+        row["message"] = {}  # other records repeat messages that are in the file already, and would count twice
     blocks = (row.get("message") or {}).get("content")
     for b in blocks if isinstance(blocks, list) else []:
         if isinstance(b, dict) and b.get("type") == "tool_use" and not isinstance(b.get("input"), dict):
@@ -202,14 +206,14 @@ def _begins(path: Path) -> dict:
         return next((r for r in _rows(f.read(1 << 18)) if r.get("cwd")), {})
 
 
-def tail(path: Path, found) -> list[dict]:
-    """The end of a session file, reading back only until `found(row)` is true for some row."""
+def tail(path: Path, found, times: int = 1) -> list[dict]:
+    """The end of a session file, reading back only until `found(row)` is true for so many rows."""
     size, want = path.stat().st_size, FIRST_READ
     while True:
         with path.open("rb") as f:
             f.seek(max(0, size - want))
             rows = _rows(f.read(want))
-        if want >= size or want >= MOST_READ or any(found(r) for r in rows):
+        if want >= size or want >= MOST_READ or sum(map(bool, map(found, rows))) >= times:
             return rows
         want *= 4
 
@@ -467,9 +471,9 @@ def _held(calls: dict, began: set, now: float) -> list[dict]:
     """The calls that wait for a permission: not answered, and never begun although others in this file were noted as they began.
 
     If anything else in the same turn has begun and not ended, they may only be queued behind that."""
-    if not began or any(c["id"] in began or c["name"] in _NO_START for c in calls.values()):
+    if not began or any(c["id"] in began or (c["name"] in _NO_START and c["name"] not in _QUICK) for c in calls.values()):
         return []
-    waiting = list(calls.values())
+    waiting = [c for c in calls.values() if c["name"] not in _QUICK]
     return waiting if waiting and now - waiting[0]["at"] >= NOT_STARTED else []
 
 
@@ -512,6 +516,37 @@ def asked_for(call: dict) -> list[str]:
         if len(value) > MOST_SHOWN:
             out.append(f"… CUT: {len(value) - MOST_SHOWN} more characters. Read the rest in the session before you allow it.")
     return out
+
+
+def ends(given: dict) -> bool:
+    """Whether a background command is work that will end, rather than a server left running."""
+    command = str(given.get("command") or "")
+    return not _SERVER.search(bare(command)) or (ran_tests(command) and "--watch" not in command)
+
+
+def older_jobs(path: Path, before: float, now: float) -> set[str]:
+    """Background jobs begun before your last message that have not reported back. "Is it live yet?" does not end what it asks about."""
+    going: dict[str, float] = {}
+    asked: dict[str, dict] = {}
+    for r in tail(path, lambda r: r.get("type") in ("user", "assistant") and "message" in r and 0 < (logs.parse_ts(r.get("timestamp")) or 0) < now - JOB_FORGOTTEN, LATE):
+        at, blocks = logs.parse_ts(r.get("timestamp")) or 0.0, (r.get("message") or {}).get("content")
+        if r.get("isSidechain"):
+            continue
+        if r.get("type") == "user" and restarted(r):
+            going.clear()
+        for b in blocks if isinstance(blocks, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_use":
+                asked[str(b.get("id"))] = b["input"]
+            elif isinstance(b, dict) and b.get("type") == "tool_result" and not b.get("is_error") and at < before:
+                given = asked.get(str(b.get("tool_use_id")), {})
+                if (given.get("run_in_background") or _LATER.search(printed(b.get("content"))[:400])) and ends(given):
+                    going[str(b.get("tool_use_id"))] = at
+        if going and r.get("type") in ("user", "queue-operation", "attachment"):  # not a command of its own that only mentions one
+            raw = json.dumps(r)
+            if "task-notification" in raw:
+                for job in [j for j in going if f"<tool-use-id>{j}<" in raw]:
+                    del going[job]
+    return {job for job, at in going.items() if now - at < JOB_FORGOTTEN}
 
 
 def claude_session(path: Path, now: float) -> Session | None:
@@ -559,7 +594,7 @@ def claude_session(path: Path, now: float) -> Session | None:
                     said_back, failed = printed(b.get("content")), bool(b.get("is_error"))
                     if call is None or (failed and _REFUSED.match(said_back)):
                         continue
-                    if not failed and (call["input"].get("run_in_background") or _LATER.search(said_back[:400])):
+                    if not failed and (call["input"].get("run_in_background") or _LATER.search(said_back[:400])) and ends(call["input"]):
                         jobs.add(call["id"])
                     tested = read_later(testing, call["input"], said_back) or tested
                     if call["name"] in _EDITS and not failed:
@@ -615,7 +650,7 @@ def claude_session(path: Path, now: float) -> Session | None:
     elif asking:
         s.kind, s.text = "asks", asking  # even while a job of its own still runs
         s.extra["jobs"] = bool(jobs) and now - s.since < JOB_FORGOTTEN
-    elif ended and jobs and now - s.since < JOB_FORGOTTEN:
+    elif ended and now - s.since < JOB_FORGOTTEN and (jobs or older_jobs(path, s.started, now)):
         s.kind, s.text = "working", "waiting for its own background job, then it goes on by itself"
     elif ended:
         s.kind, s.text = "finished", clean(text)
@@ -1119,7 +1154,7 @@ def stalls(rows: list[dict], now: float) -> list[tuple[float, float, dict]]:
         if until - at < NOT_STARTED:
             continue
         near = order[max(0, k - 20):k + 20]
-        if any(j != i and (j in began or asked[j][1].get("name") in _NO_START) and began.get(j, asked[j][0]) < until and asked[j][0] <= at + 5 and ended.get(j, now) > at + 5 for j in near):
+        if any(j != i and (j in began or (asked[j][1].get("name") in _NO_START and asked[j][1].get("name") not in _QUICK)) and began.get(j, asked[j][0]) < until and asked[j][0] <= at + 5 and ended.get(j, now) > at + 5 for j in near):
             continue
         if out and at < out[-1][1]:  # asked together: one wait
             out[-1] = (out[-1][0], max(out[-1][1], until), out[-1][2])
@@ -1450,7 +1485,7 @@ def away(sessions: list[Session], state: dict, now: float) -> str:
         held: list[tuple[float, dict]] = []
         since = ""
         when = lambda r: logs.parse_ts(r.get("timestamp")) or 0.0  # noqa: E731
-        every = tail(Path(s.path), lambda r: 0 < when(r) <= start)
+        every = tail(Path(s.path), lambda r: 0 < when(r) <= start, LATE)
         if s.tool == "Codex":
             every = codex_steps(every, by_end=True)
         rows = [r for r in every if r.get("type") in ("user", "assistant") and start < when(r) <= end]
@@ -1506,13 +1541,8 @@ def recall(s: Session) -> dict:
         blocks = (r.get("message") or {}).get("content")
         return "assistant", "\n".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text") if isinstance(blocks, list) else ""
 
-    left = [2]  # back to the message before your last one, so a bare "yes" can be shown with its question
-
-    def found(r: dict) -> bool:
-        left[0] -= words(r)[0] == "user"
-        return left[0] <= 0
-
-    rows = tail(Path(s.path), found)
+    # back to the message before your last one, so a bare "yes" can be shown with its question
+    rows = tail(Path(s.path), lambda r: words(r)[0] == "user", 2)
     at = max((i for i, r in enumerate(rows) if words(r)[0] == "user"), default=0)
     before = next((w for who, w in map(words, reversed(rows[:at])) if who == "assistant" and w.strip()), "")
     got: dict = {"asked": words(rows[at])[1] if rows else "", "answering": question(before) if before else None, "files": [], "commits": [], "pulls": [], "tests": "", "sent": {}, "said": "", "wants": []}
