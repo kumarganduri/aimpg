@@ -147,6 +147,53 @@ def test_a_repeated_record_is_not_done_twice(chat):
     assert got["commits"] == [] and got["sent"] == {} and got["asked"] == "and?"
 
 
+@pytest.mark.parametrize("command", ["sleep 280; tail log", "until grep -q '^exit' log; do sleep 5; done", "while ! test -s x; do sleep 2; done", "gh run watch 12 --exit-status", "gh pr checks 7 --watch"])
+def test_a_command_that_only_waits_is_not_taken_for_a_permission(chat, command):
+    chat.you("go").uses("Bash", command="ls")
+    begins(chat, "toolu_1")
+    chat.uses("Bash", result=None, command=command)
+    assert chat.now(100).kind == "working"
+    assert n.claude_session(chat.path, chat.t + 100, asked=True).kind == "asks"  # Claude Code itself said that it asks
+    with chat.path.open("a") as f:  # or a hook did
+        said = json.dumps({"hookSpecificOutput": {"permissionDecision": "ask", "permissionDecisionReason": "careful"}})
+        f.write(json.dumps({"type": "attachment", "timestamp": iso(chat.t), "attachment": {"type": "hook_success", "hookEvent": "PreToolUse", "toolUseID": "toolu_3", "stdout": said}}) + "\n")
+    assert chat.now(100).kind == "asks"
+
+
+def test_sleep_inside_real_work_still_asks(chat):
+    chat.you("go").uses("Bash", command="ls")
+    begins(chat, "toolu_1")
+    assert chat.uses("Bash", result=None, command="npm start & sleep 2; curl localhost").now(100).kind == "asks"
+
+
+def test_a_job_that_does_not_come_back_is_told_once(home):
+    told, slept = [], []
+    tell = lambda *a: told.append(a) or True  # noqa: E731
+    c = Chat(home / "projects", start=time.time() - 180).you("go")
+    c.uses("Bash", command="python3 crawl.py", description="Fetch all pages", result="Command running in background with ID: b1.", run_in_background=True).says("Running. I'll report.")
+    clock = [c.t + 125]
+
+    def sleep(s):
+        slept.append(s)
+        clock[0] += s if len(slept) > 1 else 0
+
+    assert n.ping(str(c.path), 120, sleep, tell, clock=lambda: clock[0])
+    assert len(told) == 1 and "shop" in told[0][0] and "Fetch all pages" in told[0][1] and "45 min" in told[0][1]
+    assert 40 * 60 <= sum(slept) <= 60 * 60
+    assert "Fetch all pages" in n.claude_session(c.path, c.t + 3600).text and "stuck" in n.claude_session(c.path, c.t + 3600).text
+
+    slept.clear(), told.clear()
+    c.you("and?").says("Still running.")
+    clock[0] = c.t + 125
+
+    def then_done(s):
+        sleep(s)
+        if len(slept) == 3:
+            c.row("user", "<task-notification><tool-use-id>toolu_1</tool-use-id></task-notification>").says("All fetched.")
+
+    assert not n.ping(str(c.path), 120, then_done, tell, clock=lambda: clock[0]) and told == [] and len(slept) == 3
+
+
 def test_a_restart_ends_jobs_from_before_it(chat):
     chat.you("go").uses("Bash", command="make all", result="Command running in background with ID: b1.", run_in_background=True).says("Running.")
     chat.you(APP_SAYS).says("I'm back.").you("and?").says("It is done.")
@@ -292,6 +339,8 @@ def test_the_hook_returns_at_once(chat):
     assert n.on_stop({"transcript_path": "/x.jsonl", "stop_hook_active": True}, lambda *a, **k: calls.append(a)) == 0  # our hook never blocks, so it cannot loop
     assert n.on_stop({}, lambda *a, **k: calls.append(a)) == 0
     assert [c[0][-2:] for c in calls] == [["ping", "/x.jsonl"]] * 2
+    n.on_stop({"transcript_path": "/x.jsonl", "hook_event_name": "Notification"}, spawn=lambda *a, **k: calls.append(a))
+    assert calls[-1][0][-3:] == ["ping", "/x.jsonl", "asked"]
 
 
 def test_install_changes_three_hooks_and_uninstall_puts_everything_back(tmp_path):

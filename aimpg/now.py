@@ -35,11 +35,13 @@ from aimpg import codex_logs, logs
 
 _SERVER = re.compile(r"\b(?:npm|pnpm|yarn|bun|deno)\s+(?:run\s+)?(?:dev|start|serve|preview|storybook)\b|\bvite(?!\s+build)(?=\s|$)|\b(?:tsc|jest|vitest|webpack|rollup|esbuild|tailwindcss|sass|mocha|node)\b[^\n;|&]*\s--watch\b|\bnodemon\b|\bcargo\s+watch\b|\btail\s+-\w*[fF]\b|\bdocker[ -]compose\s+up\b"
                      r"|\b(?:http\.server|runserver|uvicorn|gunicorn|hypercorn|flask\s+run|next\s+dev|rails\s+s(?:erver)?|webpack\s+serve|ng\s+serve|hugo\s+server|jekyll\s+serve|wrangler\s+(?:pages\s+)?dev)\b")
+_WAITS = re.compile(r"\bsleep\s+(?:[3-9]\d|\d{3,})\b|(?:^|[;&|(\n])\s*(?:until|while)\b[^\n]*?[;\n]\s*do\b|\bgh\s+run\s+watch\b|\bgh\s+pr\s+checks\b[^\n;|&]*--watch\b")
 BAD_FILE = (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError, OverflowError)  # one odd session must not hide the others
 
 STATE = Path.home() / ".aimpg" / "now.json"
 QUIET = 10 * 60  # a session in the middle of something that wrote nothing for this long has probably stopped
 PING_AFTER = 120
+STUCK = 45 * 60  # of 109 waits for a background job that ended by themselves, 106 took 33 minutes or less; of 10 past this point, 7 needed the person
 AWAY = 10 * 60  # back at the Mac after this long, a notification from before has come and gone
 LOOK_AGAIN = 30
 NOT_STARTED = 45  # a command that has not begun after this long is waiting for a permission; nine in ten begin within 10 seconds
@@ -467,13 +469,15 @@ def kind_of(ask: str) -> tuple[str, str | None]:
     return next(((name, line) for name, rx, line in KINDS if rx.search(ask)), ("something else", None))
 
 
-def _held(calls: dict, began: set, now: float) -> list[dict]:
+def _held(calls: dict, began: set, now: float, sure: bool = False, hooks: object = ()) -> list[dict]:
     """The calls that wait for a permission: not answered, and never begun although others in this file were noted as they began.
 
     If anything else in the same turn has begun and not ended, they may only be queued behind that."""
     if not began or any(c["id"] in began or (c["name"] in _NO_START and c["name"] not in _QUICK) for c in calls.values()):
         return []
     waiting = [c for c in calls.values() if c["name"] not in _QUICK]
+    if not sure and all(c["id"] not in hooks and _WAITS.search(bare(str(c["input"].get("command") or ""))) for c in waiting):
+        return []  # Claude Code does not always note when a command begins, and these are long because they only wait
     return waiting if waiting and now - waiting[0]["at"] >= NOT_STARTED else []
 
 
@@ -524,7 +528,7 @@ def ends(given: dict) -> bool:
     return not _SERVER.search(bare(command)) or (ran_tests(command) and "--watch" not in command)
 
 
-def older_jobs(path: Path, before: float, now: float) -> set[str]:
+def older_jobs(path: Path, before: float, now: float) -> dict[str, str]:
     """Background jobs begun before your last message that have not reported back. "Is it live yet?" does not end what it asks about."""
     going: dict[str, float] = {}
     asked: dict[str, dict] = {}
@@ -546,10 +550,15 @@ def older_jobs(path: Path, before: float, now: float) -> set[str]:
             if "task-notification" in raw:
                 for job in [j for j in going if f"<tool-use-id>{j}<" in raw]:
                     del going[job]
-    return {job for job, at in going.items() if now - at < JOB_FORGOTTEN}
+    return {job: _label(asked.get(job, {})) for job, at in going.items() if now - at < JOB_FORGOTTEN}
 
 
-def claude_session(path: Path, now: float) -> Session | None:
+def _label(given: dict) -> str:
+    return clean(str(given.get("description") or given.get("command") or "a background job"), 90)
+
+
+def claude_session(path: Path, now: float, asked: bool = False) -> Session | None:
+    """`asked`: Claude Code has just said itself that it wants a permission."""
     rows = tail(path, lambda r: typed(r) is not None)
     at = max((i for i, r in enumerate(rows) if typed(r) is not None), default=None)
     s = Session(str(path), path.stem, "Claude Code")
@@ -570,7 +579,7 @@ def claude_session(path: Path, now: float) -> Session | None:
     s.extra["app"] = any(r.get("entrypoint") == "claude-desktop" for r in turn)
     said: dict[str, str] = {}
     calls: dict[str, dict] = {}
-    jobs: set[str] = set()
+    jobs: dict[str, str] = {}
     testing: dict = {}
     files, last_edit, last_test, tested, ended, step, message, error, cut = set(), -1, -1, "passed", False, 0, "", False, False
     for r in turn:
@@ -586,7 +595,7 @@ def claude_session(path: Path, now: float) -> Session | None:
                 s.going = s.since  # the hours it was down are not work
             raw = blocks if isinstance(blocks, str) else json.dumps(blocks) if jobs else ""
             for job in [j for j in jobs if "task-notification" in raw and str(j) in raw]:
-                jobs.discard(job)
+                del jobs[job]
             _ended(testing, blocks)
             for b in blocks if isinstance(blocks, list) else []:
                 if isinstance(b, dict) and b.get("type") == "tool_result":
@@ -595,7 +604,7 @@ def claude_session(path: Path, now: float) -> Session | None:
                     if call is None or (failed and _REFUSED.match(said_back)):
                         continue
                     if not failed and (call["input"].get("run_in_background") or _LATER.search(said_back[:400])) and ends(call["input"]):
-                        jobs.add(call["id"])
+                        jobs[call["id"]] = _label(call["input"])
                     tested = read_later(testing, call["input"], said_back) or tested
                     if call["name"] in _EDITS and not failed:
                         files.add(call["input"].get("file_path") or call["input"].get("notebook_path"))
@@ -639,10 +648,9 @@ def claude_session(path: Path, now: float) -> Session | None:
         asked = pending["input"].get("questions")
         first = asked[0] if isinstance(asked, list) and asked and isinstance(asked[0], dict) else {}
         s.kind, s.text = "asks", clean(str(first.get("question") or "It wants you to approve its plan."), 220)
-    elif held := _held(calls, began, now):
+    elif held := _held(calls, began, now, asked, hooks := asked_by_hook(rows)):
         s.kind, s.since, s.text = "asks", held[0]["at"], _permission(held[0], len(held) - 1)
         s.extra["permission"] = [c["id"] for c in held]
-        hooks = asked_by_hook(rows)
         if why := next((hooks[c["id"]][1] for c in held if c["id"] in hooks), None):
             s.extra["hook"] = why
     elif error:
@@ -650,8 +658,11 @@ def claude_session(path: Path, now: float) -> Session | None:
     elif asking:
         s.kind, s.text = "asks", asking  # even while a job of its own still runs
         s.extra["jobs"] = bool(jobs) and now - s.since < JOB_FORGOTTEN
-    elif ended and now - s.since < JOB_FORGOTTEN and (jobs or older_jobs(path, s.started, now)):
+    elif ended and now - s.since < JOB_FORGOTTEN and (own := jobs or older_jobs(path, s.started, now)):
         s.kind, s.text = "working", "waiting for its own background job, then it goes on by itself"
+        s.extra["job"] = next(iter(own.values()))
+        if now - s.since >= STUCK:
+            s.text = f"waiting {ago(now - s.since)} for its own job, which may be stuck: {s.extra['job']}"
     elif ended:
         s.kind, s.text = "finished", clean(text)
         if left := left_for_you(text):
@@ -1743,15 +1754,25 @@ def notify(title: str, text: str, run=subprocess.run) -> bool:
         return False
 
 
-def ping(transcript: str, wait: float = PING_AFTER, sleep=time.sleep, tell=notify) -> bool:
-    """Run when an answer ended: look again after a while, and speak up only if it still needs the person."""
+def ping(transcript: str, wait: float = PING_AFTER, sleep=time.sleep, tell=notify, clock=time.time, asked: bool = False) -> bool:
+    """Run when an answer ended: look again after a while, and speak up only if it still needs the person. When it waits for a
+    job of its own, keep looking: one that has not come back after STUCK usually does not."""
     sleep(wait)
     try:
-        s = claude_session(Path(transcript), time.time())
+        s = claude_session(Path(transcript), clock(), asked)
+        if s and s.kind == "working" and s.extra.get("job"):
+            since = s.since
+            for _ in range(round((STUCK - wait) / 300) + 1):
+                sleep(300)
+                s = claude_session(Path(transcript), clock())
+                if s is None or s.since != since:
+                    return False  # it went on, or you did
+            if s.kind != "working" or not s.extra.get("job") or clock() - since < STUCK:
+                return False
+        elif s is None or s.kind == "working" or s.extra.get("cut") or clock() - s.since < wait - 5:
+            return False  # already answered, going again, or stopped by you
     except OSError:
         return False
-    if s is None or s.kind == "working" or s.extra.get("cut") or time.time() - s.since < wait - 5:
-        return False  # already answered, going again, or stopped by you
     news = []
 
     def note(state: dict) -> None:
@@ -1765,6 +1786,8 @@ def ping(transcript: str, wait: float = PING_AFTER, sleep=time.sleep, tell=notif
     change_state(note)
     if not news:
         return False
+    if s.kind == "working":
+        return tell(f"{_name(s)} still waits for its own job", clean(f"{s.extra['job']}: {STUCK // 60} min and no result. It may be stuck.", 140))
     return tell(f"{_name(s)} {'asks you' if s.kind == 'asks' else s.kind}", ("The last tests FAILED. " if s.tests == "failed" else "") + clean(s.text, 140))
 
 
@@ -1816,7 +1839,8 @@ def on_stop(data: dict, spawn=subprocess.Popen) -> int:
     """Claude Code calls this when an answer ends, an error stops it, or it asks for a permission. It must return at once, so the waiting happens in a process of its own."""
     path = data.get("transcript_path")
     if path:
-        spawn([sys.executable, "-m", "aimpg.now", "ping", str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+        asked = ["asked"] if data.get("hook_event_name") == "Notification" else []
+        spawn([sys.executable, "-m", "aimpg.now", "ping", str(path), *asked], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
               cwd=Path(__file__).resolve().parent.parent)  # python -m looks for modules in the current folder first, and that is somebody's project
     return 0
 
@@ -2023,6 +2047,6 @@ def main(args) -> int:
 
 
 if __name__ == "__main__":  # started by on_stop
-    if sys.argv[1:2] == ["ping"] and len(sys.argv) == 3:
-        if ping(sys.argv[2]):
+    if sys.argv[1:2] == ["ping"] and len(sys.argv) in (3, 4):
+        if ping(sys.argv[2], asked=sys.argv[3:] == ["asked"]):
             welcome_back()
