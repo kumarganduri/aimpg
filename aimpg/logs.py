@@ -17,6 +17,7 @@ Two facts about the format drive the design (measured on real logs):
 
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import re
@@ -98,29 +99,65 @@ def iter_log_files(root: Path | None = None) -> Iterator[Path]:
     yield from sorted(p for p in root.rglob("*.jsonl") if p.is_file())
 
 
-def commit_cwd(command: str, row_cwd: str) -> str | None:
-    """Repo dir a `git commit` command runs in, or None if it isn't one.
+_HERE = re.compile(r"(?<!<)<<-?\s*(['\"]?)(\w+)\1")  # text handed to a program follows, not commands
+_MESSAGE = re.compile(r"\$\(cat$|\bcommit\b[^\n;|&]*\s(?:-\w*F\s*|--file[= ])-$")
 
-    Handles a leading `cd <dir> &&` and `git -C <dir> commit`.
-    """
-    for segment in re.split(r"&&|;|\|\|", command):
-        if not _GIT_COMMIT.search(segment):
-            continue
-        cwd = row_cwd
-        for prev in re.split(r"&&|;|\|\|", command[: command.find(segment)]):
-            cd = re.match(r"\s*cd\s+(.+?)\s*$", prev)
-            if cd:
-                cwd = _resolve(cd.group(1), cwd)
-        try:
-            tokens = shlex.split(segment)
-        except ValueError:
-            tokens = segment.split()
-        if "-C" in tokens:
-            i = tokens.index("-C")
-            if i + 1 < len(tokens):
-                cwd = _resolve(tokens[i + 1], cwd)
-        return cwd
-    return None
+
+def without_here(command: str, titles: bool = False) -> str:
+    """A command without its here-documents. `titles` keeps the ones inside $(cat <<…) and after `commit -F -`, which is how commit messages are written."""
+    lines = command.split("\n")
+    ends: dict[str, list[int]] = {}
+    for i, line in enumerate(lines):
+        ends.setdefault(line.strip(), []).append(i)
+    out, i = [], 0
+    while i < len(lines):
+        m = _HERE.search(lines[i])
+        after = [] if m is None else ends.get(m[2], [])
+        k = bisect.bisect_right(after, i)
+        if m is None or k == len(after) or (titles and _MESSAGE.search(lines[i][: m.start()].rstrip())):
+            out.append(lines[i])
+            i += 1
+        else:
+            out.append(lines[i][: m.start()] + lines[i][m.end():])
+            i = after[k] + 1
+    return "\n".join(out)
+
+
+def commit_cwds(command: str, row_cwd: str) -> list[str]:
+    """The folder each `git commit` of a command runs in.
+
+    Follows `cd`, `pushd` and `popd` before it, on the same line or an earlier one, and `git -C <dir> commit`. A `cd` inside ( ) ends there,
+    and text handed to another program (a here-document) is not a command."""
+    out: list[str] = []
+    cwd, groups, pushed = row_cwd, [], []
+    for segment in re.split(r"&&|;|\|\||\n", without_here(command)):
+        part = segment.strip()
+        while part[:1] in ("(", "{"):
+            if part[0] == "(":
+                groups.append(cwd)
+            part = part[1:].lstrip()
+        if go := re.match(r"(cd|pushd)\s+(.+?)[\s)]*$", part):
+            if go[1] == "pushd":
+                pushed.append(cwd)
+            cwd = _resolve(go[2], cwd)
+        elif re.match(r"popd\b", part) and pushed:
+            cwd = pushed.pop()
+        elif _GIT_COMMIT.search(segment):
+            try:
+                tokens = shlex.split(segment)
+            except ValueError:
+                tokens = segment.split()
+            i = tokens.index("-C") if "-C" in tokens else len(tokens)
+            out.append(_resolve(tokens[i + 1], cwd) if i + 1 < len(tokens) else cwd)
+        for _ in range(part.count(")") - part.count("(")):
+            if groups:
+                cwd = groups.pop()
+    return out
+
+
+def commit_cwd(command: str, row_cwd: str) -> str | None:
+    """Repo dir the first `git commit` of a command runs in, or None if it isn't one."""
+    return next(iter(commit_cwds(command, row_cwd)), None)
 
 
 _REDIRECT = re.compile(r"(?<![0-9&>])>>?\s*([^\s|;&<>()]+)")
@@ -314,8 +351,8 @@ def _handle_row(
     closing_text: dict[str, str] | None = None,
 ) -> None:
     message = row.get("message")
-    if not isinstance(message, dict):
-        return
+    if not isinstance(message, dict) or row.get("type") not in ("user", "assistant"):
+        return  # other records repeat messages that are in the file already, without their time or folder
     session = str(row.get("sessionId") or "")
     cwd = str(row.get("cwd") or "")
     ts = parse_ts(row.get("timestamp"))

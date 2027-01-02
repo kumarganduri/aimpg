@@ -16,3 +16,10 @@ def test_a_file_in_the_project_is_never_run(tmp_path, monkeypatch):
     live._refresh_in_background()
     started[0].wait(30)
     assert not (tmp_path / "RAN").exists()
+    from aimpg import now
+
+    path = project / "s.jsonl"
+    path.write_text("{}\n")
+    now.on_stop({"transcript_path": str(path)}, spawn=lambda argv, **k: started.append(real([*argv[:3], "nothing"], **k)))
+    started[1].wait(30)
+    assert not (tmp_path / "RAN").exists()

@@ -1,6 +1,6 @@
 import json
 
-from aimpg.logs import bash_paths, commit_cwd, iter_log_files, parse_logs
+from aimpg.logs import bash_paths, commit_cwd, commit_cwds, iter_log_files, parse_logs
 
 from conftest import assistant, bash_call, tool_result
 
@@ -156,6 +156,22 @@ class TestCommitCwd:
     def test_relative_cd(self):
         assert commit_cwd("cd sub && git commit -m x", "/repo") == "/repo/sub"
 
+    def test_cd_on_an_earlier_line(self):
+        assert commit_cwd("set -e\ncd /other\ngit add .\ngit commit -m x", "/repo") == "/other"
+        assert commit_cwd("cd /other; python3 - <<E\nprint(1)\nE\ngit commit -m 'a\nb'", "/repo") == "/other"
+
+    def test_folders_that_end(self):
+        assert commit_cwd("(cd /lib && git commit -m x)", "/repo") == "/lib"
+        assert commit_cwd("(cd /lib && make); git commit -m x", "/repo") == "/repo"
+        assert commit_cwd("pushd /lib && git commit -m x; popd", "/repo") == "/lib"
+        assert commit_cwd("pushd /lib; make; popd; git commit -m x", "/repo") == "/repo"
+
+    def test_text_for_another_program_is_not_a_command(self):
+        assert commit_cwd("cat > run.sh <<EOF\ncd /app\n./x\nEOF\ngit add . && git commit -m x", "/repo") == "/repo"
+
+    def test_every_commit(self):
+        assert commit_cwds("cd /a; git commit -m x; cd /b; git commit -m x", "/repo") == ["/a", "/b"]
+
     def test_dash_c(self):
         assert commit_cwd("git -C /other commit -m x", "/repo") == "/other"
 
@@ -201,3 +217,16 @@ class TestBashPaths:
 def test_bash_edits_recorded_as_files_touched(write_log):
     path = write_log([bash_call("tu_1", "sed -i '' 's/a/b/' a.py", T0)])
     assert parse_logs([path]).files_touched["s1"] == {("/repo", "a.py")}
+
+
+def test_records_that_repeat_a_message_add_nothing(write_log):
+    def copy(content, role):  # as Claude Code 2.1.3xx writes it: no time, no folder
+        return {"type": "api-request-blob", "hash": "x", "sessionId": "s1", "message": {"role": role, "content": content}}
+
+    done = assistant("req_b", T1)
+    done["message"]["content"] = [{"type": "text", "text": "The fix is committed and all tests pass. It is done."}]
+    rows = [bash_call("toolu_1", "git commit -m x a.py", T0), tool_result("toolu_1", T1)]
+    copies = [copy([{"type": "text", "text": "an older message"}], "user"), copy([{"type": "tool_use", "id": "toolu_0", "name": "Edit", "input": {"file_path": "/repo/old.py"}}], "assistant")]
+    once, twice = parse_logs([write_log([*rows, done], name="a.jsonl")]), parse_logs([write_log([*rows, *copies, done], name="b.jsonl")])
+    assert once.commit_calls[0].said == "done"
+    assert (once.requests, once.commit_calls, once.files_touched) == (twice.requests, twice.commit_calls, twice.files_touched)

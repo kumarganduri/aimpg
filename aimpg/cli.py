@@ -1,6 +1,7 @@
 """aimpg: miles per gallon for AI coding. It reads what is on your machine; nothing is uploaded unless a command says so.
 
   your AI usage (reads the Claude Code, Codex or Cursor usage on this machine)
+    now       which of your AI sessions need you, and what they are asking
     report    what your AI coding cost, how much of it lasted, and what would have saved the most
     price     what each file and function cost to write, and what the code you threw away cost
     limits    how much work 1% of your Codex or Claude plan limit buys, and whether that changed
@@ -205,16 +206,18 @@ def _main(argv: list[str] | None = None) -> int:
     # no help=: argparse then leaves them out of --help (help=SUPPRESS would print "==SUPPRESS==")
     sub.add_parser("statusline")  # called by Claude Code
     hook = sub.add_parser("hook")  # called by Claude Code
-    hook.add_argument("event", choices=("post-commit",))
+    hook.add_argument("event", choices=("post-commit", "stop"))
 
     from aimpg import credits as credits_mod
     from aimpg import limits as limits_mod
+    from aimpg import now as now_mod
     from aimpg import price as price_mod
     from aimpg import repo as repo_mod
     from aimpg import rules as rules_mod
     from aimpg import where as where_mod
     from aimpg import year as year_mod
 
+    now_mod.add_parser(sub)
     price_mod.add_parser(sub)
     limits_mod.add_parser(sub)
     repo_mod.add_parser(sub)
@@ -232,6 +235,8 @@ def _main(argv: list[str] | None = None) -> int:
     sub.metavar = "COMMAND"
     sub._choices_actions.clear()  # the grouped list above is the list; argparse would print a second one
     args = parser.parse_args(argv)
+    if args.command == "now":
+        return now_mod.main(args)
     if args.command == "price":
         return price_mod.main(args)
     if args.command == "limits":
@@ -263,6 +268,8 @@ def _main(argv: list[str] | None = None) -> int:
 
         if args.command == "statusline":
             return live_mod.run_statusline(live_mod.previous_statusline())
+        if args.command == "hook" and args.event == "stop":
+            return now_mod.on_stop(live_mod._read_stdin_json())
         if args.command == "hook":
             return live_mod.run_post_commit_hook()
         try:
